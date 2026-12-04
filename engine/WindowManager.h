@@ -18,6 +18,9 @@ public:
     // creates the window, with the camera centered on world (0, 0) at 1 world unit per pixel
     // the frame rate is capped at 60 fps because all movement is per frame
     WindowManager(unsigned int width, unsigned int height, const std::string& title);
+
+    // shares a window that already exists (a scene's own camera); camera starts at (0, 0), 1 unit/px
+    explicit WindowManager(std::shared_ptr<sf::RenderWindow> window);
     ~WindowManager() = default;
 
     // returns the SFML window; the shared_ptr keeps it alive as long as the caller holds it
@@ -54,6 +57,11 @@ public:
     Point2D WorldToWindow(const Point2D& pt) const;
     Point2D WindowToWorld(const Point2D& pt) const;
 
+    // parallax: layer 128 is the gameplay layer (factor 1), clamped to 0..255
+    float Parallax(int layer) const;
+    Rect WorldToWindow(const Rect& rect, int layer) const;
+    Point2D WorldToWindow(const Point2D& pt, int layer) const;
+
     // draws a filled rectangle given in world coordinates (debug only)
     void DebugDrawRect(const Rect& r, int red, int green, int blue, int alpha = 255);
 
@@ -68,6 +76,9 @@ private:
 
     // how many world units one window pixel covers (the zoom)
     float mWorldUnitsPerPixel;
+
+    // puts the camera at world (0, 0) with 1 world unit per pixel
+    void InitCamera();
 };
 
 }  // namespace ECSEngine

@@ -25,10 +25,13 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& entities = engine->GetEntityManager();
+    // keeps drawing while the scene is paused, so a paused game stays visible under a pause menu
+    bool RunsWhenPaused() const override { return true; }
+
+    tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
+        auto& entities = scene->GetEntityManager();
         auto& sprites = engine->GetSpriteManager();
-        auto& windowManager = engine->GetWindowManager();
+        auto& windowManager = scene->GetWindowManager();
         auto window = windowManager.GetWindow();
 
         // Store the information needed to draw each sprite.

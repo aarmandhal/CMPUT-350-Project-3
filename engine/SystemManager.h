@@ -1,7 +1,9 @@
 #pragma once
 
+#include <iostream>
+#include <memory>
+#include <string>
 #include <vector>
-// #include "ECSEngine.h"
 
 namespace ECSEngine {
 
@@ -9,7 +11,10 @@ namespace ECSEngine {
 enum tSystemReturn { kContinue, kExit };
 
 template <typename... Components>
-class EngineView;
+class EngineView;  // defined in ECSEngine.h
+
+template <typename... Components>
+class SceneView;  // defined in Scene.h
 
 // base class for every system
 // a system gets the engine view each frame and uses it to read / change entities
@@ -19,10 +24,14 @@ public:
     virtual ~System() = default;
 
     // called once per frame; return kExit to stop the game loop
-    virtual tSystemReturn Run(EngineView<Components...>* scene) = 0;
+    virtual tSystemReturn Run(EngineView<Components...>* engine,
+                              SceneView<Components...>* scene) = 0;
 
     // name used when printing which system asked to exit
     virtual const std::string& GetName() const = 0;
+
+    // systems that still run while their scene is paused (SpriteSystem returns true)
+    virtual bool RunsWhenPaused() const { return false; }
 };
 
 // holds every system and runs them once per frame
@@ -32,18 +41,19 @@ public:
 template <typename... Components>
 class SystemManager {
 public:
-    // runs every system in order
-    // if one returns kExit, the remaining systems are skipped and false is returned,
-    // which makes the engine stop the game loop; otherwise returns true
-    bool Run(EngineView<Components...>* scene) {
+    // runs every system in order, skipping those that don't run while paused
+    // if one returns kExit, the remaining systems are skipped and kExit is returned
+    // (the scene is then removed); otherwise returns kContinue
+    tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene,
+                      bool paused) {
         for (auto& system : mSystems) {
-            if (system->Run(scene) == kExit)  // system wants to exit
-            {
+            if (paused && !system->RunsWhenPaused()) continue;
+            if (system->Run(engine, scene) == kExit) {
                 std::cout << system->GetName() << " requested exit from system manager\n";
-                return false;
+                return kExit;
             }
         }
-        return true;
+        return kContinue;
     }
 
     // adds a system to the end of the run order; the manager takes ownership of it

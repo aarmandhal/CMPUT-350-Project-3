@@ -22,10 +22,10 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
         // managers needed for the camera
-        auto& entities = engine->GetEntityManager();
-        auto& windowManager = engine->GetWindowManager();
+        auto& entities = scene->GetEntityManager();
+        auto& windowManager = scene->GetWindowManager();
 
         // go through all valid entities
         for (const auto& entity : entities) {

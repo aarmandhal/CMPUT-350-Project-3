@@ -1,16 +1,27 @@
 #include "WindowManager.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace ECSEngine {
 
 // creates the window, with the camera centered on world (0, 0) at 1 world unit per pixel
 WindowManager::WindowManager(unsigned int width, unsigned int height, const std::string& title)
-    : mWindow(std::make_shared<sf::RenderWindow>(sf::VideoMode({width, height}), title)),
-      mWorldCenter(0, 0),
-      mWorldUnitsPerPixel(1.f) {
+    : mWindow(std::make_shared<sf::RenderWindow>(sf::VideoMode({width, height}), title)) {
+    InitCamera();
     // all movement is per frame, so cap the frame rate to keep game speed the same on every machine
     mWindow->setFramerateLimit(60);
+}
+
+// shares a window that already exists; the frame rate limit was set when it was created
+WindowManager::WindowManager(std::shared_ptr<sf::RenderWindow> window)
+    : mWindow(std::move(window)) {
+    InitCamera();
+}
+
+void WindowManager::InitCamera() {
+    mWorldCenter = Point2D(0, 0);
+    mWorldUnitsPerPixel = 1.f;
 }
 
 // the shared_ptr keeps the window alive for as long as someone holds it
@@ -55,6 +66,27 @@ Point2D WindowManager::WindowToWorld(const Point2D& pt) const {
     float halfW = mWindow->getSize().x / 2.f, halfH = mWindow->getSize().y / 2.f;
     return Point2D((pt.x - halfW) * mWorldUnitsPerPixel + mWorldCenter.x,
                    (pt.y - halfH) * mWorldUnitsPerPixel + mWorldCenter.y);
+}
+
+// how much a layer is squeezed relative to the gameplay layer (128)
+float WindowManager::Parallax(int layer) const {
+    layer = std::clamp(layer, 0, 255);
+    return std::pow(1.03f, static_cast<float>(128 - layer));
+}
+
+// world rect -> window rect on a parallax layer
+// the size shrinks by the same factor, so tiled backgrounds stay edge to edge
+Rect WindowManager::WorldToWindow(const Rect& rect, int layer) const {
+    float scale = mWorldUnitsPerPixel * Parallax(layer);
+    return Rect{WorldToWindow(rect.topLeft, layer), rect.width / scale, rect.height / scale};
+}
+
+// world point -> window point on a parallax layer
+Point2D WindowManager::WorldToWindow(const Point2D& pt, int layer) const {
+    float halfW = mWindow->getSize().x / 2.f, halfH = mWindow->getSize().y / 2.f;
+    float scale = mWorldUnitsPerPixel * Parallax(layer);
+    return Point2D((pt.x - mWorldCenter.x) / scale + halfW,
+                   (pt.y - mWorldCenter.y) / scale + halfH);
 }
 
 // world rect -> window rect: convert the corner, then scale the size down to pixels

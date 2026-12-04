@@ -10,30 +10,32 @@ namespace ECSEngine {
 // all speeds are in pixels per frame, all times are in frames (the game runs at 60 fps)
 
 // running
-const float kMaxRunVelocity = 15;          // top horizontal running speed
-const float kGroundRunAcceleration = 1.5f; // speed gained per frame on the ground (~10 frames to top speed)
-const float kAirRunAcceleration = 1.0f;    // speed gained per frame in the air (less air control)
+const float kMaxRunVelocity = 15;  // top horizontal running speed
+const float kGroundRunAcceleration =
+    1.5f;  // speed gained per frame on the ground (~10 frames to top speed)
+const float kAirRunAcceleration = 1.0f;  // speed gained per frame in the air (less air control)
 
 // jumping / falling
-const float kJumpVelocity = 25;            // upward speed at the start of a ground jump
-const float kJumpReleaseDamping = 0.5f;    // upward speed is multiplied by this each frame Z is not held
+const float kJumpVelocity = 25;  // upward speed at the start of a ground jump
+const float kJumpReleaseDamping =
+    0.5f;  // upward speed is multiplied by this each frame Z is not held
 const float kFastFallAcceleration = 0.5f;  // extra downward speed per frame while holding down
-const float kMaxFallSpeed = 24;            // fall speed limit (keeps the player from skipping through tiles)
-const float kMaxFastFallSpeed = 32;        // fall speed limit while holding down
-const float kWallSlideMaxFallSpeed = 5;    // fall speed limit while sliding down a wall
+const float kMaxFallSpeed = 24;  // fall speed limit (keeps the player from skipping through tiles)
+const float kMaxFastFallSpeed = 32;      // fall speed limit while holding down
+const float kWallSlideMaxFallSpeed = 5;  // fall speed limit while sliding down a wall
 
 // wall jump
-const float kWallJumpVelocityX = 15;       // sideways speed away from the wall
-const float kWallJumpVelocityY = 22;       // upward speed of a wall jump
-const int kWallJumpLockFrames = 10;        // frames left/right input is ignored after a wall jump
-const float kWallHopVelocityY = 16;        // upward speed of a same-wall hop
-const int kMaxWallHops = 2;                // hops allowed per wall before touching ground / another wall
-const int kWallGraceFrames = 6;            // frames after leaving a wall where Z still works
+const float kWallJumpVelocityX = 15;  // sideways speed away from the wall
+const float kWallJumpVelocityY = 22;  // upward speed of a wall jump
+const int kWallJumpLockFrames = 10;   // frames left/right input is ignored after a wall jump
+const float kWallHopVelocityY = 16;   // upward speed of a same-wall hop
+const int kMaxWallHops = 2;           // hops allowed per wall before touching ground / another wall
+const int kWallGraceFrames = 6;       // frames after leaving a wall where Z still works
 
 // dash
-const float kDashVelocity = 50;            // horizontal speed during a dash
-const int kDashFrames = 6;                 // length of a dash (6 * 50 = 300 px)
-const int kDashInterval = 60;              // frames between dashes (1 second cooldown)
+const float kDashVelocity = 50;  // horizontal speed during a dash
+const int kDashFrames = 6;       // length of a dash (6 * 50 = 300 px)
+const int kDashInterval = 60;    // frames between dashes (1 second cooldown)
 
 // turns keyboard input into velocities for every entity that has
 // an InputComponent, a MovementComponent and a CollisionComponent
@@ -46,9 +48,9 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
+    tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
         // managers needed for input
-        auto& em = engine->GetEntityManager();
+        auto& em = scene->GetEntityManager();
         auto& sounds = engine->GetSoundManager();
 
         // count frames so the dash cooldown can be measured
@@ -158,7 +160,8 @@ public:
                 input.wallGraceFrames--;
             }
 
-            // a wall jump or hop is allowed while the grace window is open and we know the wall side
+            // a wall jump or hop is allowed while the grace window is open and we know the wall
+            // side
             bool canWallJump = input.wallGraceFrames > 0 && input.wallSide != 0;
 
             // is the arrow pointing away from the wall held?

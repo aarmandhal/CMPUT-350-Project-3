@@ -29,8 +29,8 @@ const float kStarRestitution = 0.6f;  // fraction of speed kept when two stars h
 const float kWallRestitution = 0.8f;  // fraction of speed kept when a star hits a wall
 
 // other
-const float kLandSoundSpeed = 4.f;   // falls slower than this do not play the landing sound
-const float kSideEpsilon = 0.01f;    // small tolerance for floating point edge comparisons
+const float kLandSoundSpeed = 4.f;  // falls slower than this do not play the landing sound
+const float kSideEpsilon = 0.01f;   // small tolerance for floating point edge comparisons
 
 // which side of the moving entity touched the static one
 // ground = landed on top of it, ceiling = hit it from below,
@@ -49,8 +49,8 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& em = engine->GetEntityManager();
+    tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
+        auto& em = scene->GetEntityManager();
 
         // get the sound manager from the engine each frame (only used during this Run)
         mSounds = &engine->GetSoundManager();
@@ -238,10 +238,10 @@ private:
         Rect d = WorldBox(em, dynamicId);
 
         // how far the entity would have to move in each direction to get out
-        float overlapLeft = (s.topLeft.x + s.width) - d.topLeft.x;    // push right by this
-        float overlapRight = (d.topLeft.x + d.width) - s.topLeft.x;   // push left by this
-        float overlapTop = (s.topLeft.y + s.height) - d.topLeft.y;    // push down by this
-        float overlapBottom = (d.topLeft.y + d.height) - s.topLeft.y; // push up by this
+        float overlapLeft = (s.topLeft.x + s.width) - d.topLeft.x;     // push right by this
+        float overlapRight = (d.topLeft.x + d.width) - s.topLeft.x;    // push left by this
+        float overlapTop = (s.topLeft.y + s.height) - d.topLeft.y;     // push down by this
+        float overlapBottom = (d.topLeft.y + d.height) - s.topLeft.y;  // push up by this
 
         // first try to tell the side from where the entity was before it moved
         ContactSide side = SideFromPrevious(dyn.previousCollisionBox, s);

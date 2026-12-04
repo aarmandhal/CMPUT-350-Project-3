@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cstdlib>
 #include <cmath>
+#include <cstdlib>
 
-#include "SystemManager.h"
+#include "CollisionComponent.h"
 #include "EntityManager.h"
 #include "LocationComponent.h"
-#include "SpriteComponent.h"
-#include "CollisionComponent.h"
 #include "SpawnComponent.h"
+#include "SpriteComponent.h"
+#include "SystemManager.h"
 
 namespace ECSEngine {
 
@@ -20,9 +20,8 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override { 
-
-        auto& entities = engine->GetEntityManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& entities = scene->GetEntityManager();
 
         // avoid creating entities while iterating over them
         std::vector<EntityID> readySpawners;
@@ -69,7 +68,8 @@ public:
 
             // give spawned stars different movement directions
             const float kStarSpeed = 4.f;
-            float angle = static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX) * 6.2831853f;
+            float angle =
+                static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX) * 6.2831853f;
 
             EntityID starID = entities.CreateEntity(spawnType);
 
@@ -85,8 +85,8 @@ public:
 
             // give spawned stars different movement directions
             MovementComponent movement{};
-            movement.velocity = {kStarSpeed * std::cos(angle), kStarSpeed * std::sin(angle)};            
-            
+            movement.velocity = {kStarSpeed * std::cos(angle), kStarSpeed * std::sin(angle)};
+
             entities.template AddComponent<MovementComponent>(starID, movement);
 
             // use matching sprite and collision dimensions
@@ -96,10 +96,9 @@ public:
             collision.collisionBox = {{0.0f, 0.0f}, 32.0f, 32.0f};
             collision.previousCollisionBox = {starLocation.loc, 32.0f, 32.0f};
             entities.template AddComponent<CollisionComponent>(starID, collision);
-        }    
+        }
 
-        return kContinue; 
-        
+        return kContinue;
     }
 };
 

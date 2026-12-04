@@ -1,9 +1,9 @@
 #pragma once
 
-#include "SystemManager.h"
 #include "EntityManager.h"
 #include "ScoreComponent.h"
 #include "SpriteComponent.h"
+#include "SystemManager.h"
 
 namespace ECSEngine {
 
@@ -15,9 +15,8 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override { 
-
-        auto& entities = engine->GetEntityManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& entities = scene->GetEntityManager();
 
         // go through all valid entities
         for (const auto& entity : entities) {
@@ -33,7 +32,6 @@ public:
 
             // update each of the three score digits
             for (int i = 2; i >= 0; i--) {
-
                 // get the last digit
                 int digit = score % 10;
 
@@ -52,8 +50,7 @@ public:
             }
         }
 
-        return kContinue; 
-
+        return kContinue;
     }
 };
 

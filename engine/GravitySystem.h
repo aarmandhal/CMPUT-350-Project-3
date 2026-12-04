@@ -3,8 +3,8 @@
 namespace ECSEngine {
 
 // how strongly gravity pulls depending on what the entity is doing
-const float kFallGravityMultiplier = 1.6f;       // falling: stronger, so falls are faster than rises
-const float kRiseGravityMultiplier = 1.0f;       // rising: normal gravity
+const float kFallGravityMultiplier = 1.6f;  // falling: stronger, so falls are faster than rises
+const float kRiseGravityMultiplier = 1.0f;  // rising: normal gravity
 const float kWallSlideGravityMultiplier = 0.3f;  // falling while pushing into a wall: much weaker
 
 // adds the acceleration from the GravityComponent to the velocity of every entity
@@ -18,8 +18,8 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override {
-        auto& em = engine->GetEntityManager();
+    tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
+        auto& em = scene->GetEntityManager();
 
         // go through all valid entities
         for (auto& entity : em) {
