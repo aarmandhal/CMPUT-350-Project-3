@@ -1,15 +1,18 @@
 #pragma once
 
-#include "CameraComponent.h"
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include <SFML/Graphics/RenderStates.hpp>
+#include <SFML/Graphics/VertexArray.hpp>
+
 #include "EntityManager.h"
+#include "LocationComponent.h"
 #include "MathUtil.h"
+#include "SpriteComponent.h"
 #include "SpriteManager.h"
 #include "SystemManager.h"
-#include <SFML/Graphics/Sprite.hpp>
-#include <SFML/Graphics/Texture.hpp>
-
-#include "SpriteComponent.h"
-#include "LocationComponent.h"
 #include "WindowManager.h"
 
 namespace ECSEngine {
@@ -22,51 +25,117 @@ public:
         return name;
     }
 
-    tSystemReturn Run(EngineView<Components...>* engine) override { 
-
+    tSystemReturn Run(EngineView<Components...>* engine) override {
         auto& entities = engine->GetEntityManager();
         auto& sprites = engine->GetSpriteManager();
         auto& windowManager = engine->GetWindowManager();
         auto window = windowManager.GetWindow();
 
-        // go through all valid entities
+        // Store the information needed to draw each sprite.
+        struct DrawItem {
+            SpriteID spriteID;
+            Rect bounds;
+            int layer;
+        };
+
+        std::vector<DrawItem> items;
+
         for (const auto& entity : entities) {
             EntityID id = entity.GetID();
 
-            // only draw entities that have a sprite and location
             if (!entities.template HasComponent<SpriteComponent>(id) ||
                 !entities.template HasComponent<LocationComponent>(id)) {
                 continue;
             }
 
-            auto& spriteComponent = entities.template GetComponent<SpriteComponent>(id);
+            auto& component = entities.template GetComponent<SpriteComponent>(id);
             auto& location = entities.template GetComponent<LocationComponent>(id);
-            auto& sprite = sprites.GetSprite(spriteComponent.textureID);
 
-            // calculate drawing rectangle relative to the entity
-            Rect bounds = spriteComponent.bounds;
+            SpriteID spriteID = component.textureID;
+
+            // Update animated sprites.
+            if (!component.frames.empty()) {
+                if (component.frameTime > 0.0f) {
+                    component.elapsed += 1.0f / 60.0f;
+
+                    if (component.elapsed >= component.frameTime) {
+                        component.elapsed -= component.frameTime;
+
+                        if (component.frame + 1 < component.frames.size()) {
+                            component.frame++;
+                        } else if (component.loop) {
+                            component.frame = 0;
+                        }
+                    }
+                }
+
+                if (component.frame >= component.frames.size()) {
+                    component.frame = 0;
+                }
+
+                spriteID = component.frames[component.frame];
+            }
+
+            // Calculate the position of the sprite.
+            Rect bounds = component.bounds;
             bounds.topLeft.x += location.loc.x;
             bounds.topLeft.y += location.loc.y;
 
-            // convert world coordinates to screen coordinates if needed
-            if (spriteComponent.worldSpace) {
+            if (component.worldSpace) {
                 bounds = windowManager.WorldToWindow(bounds);
             }
 
-            sprite.setPosition({bounds.topLeft.x, bounds.topLeft.y});
-            auto size = sprite.getLocalBounds().size;
-
-            if (size.x != 0 && size.y != 0) {
-                sprite.setScale({bounds.width / size.x, bounds.height / size.y});
-            }
-
-            // draw sprite
-            window->draw(sprite);
+            items.push_back({spriteID, bounds, component.layer});
         }
 
-        return kContinue; 
-    }
+        // Lower layers are drawn first.
+        std::stable_sort(
+            items.begin(), items.end(),
+            [](const DrawItem& a, const DrawItem& b) {
+                return a.layer < b.layer;
+            }
+        );
 
+        // All sprites use the same texture atlas.
+        sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+
+        for (const auto& item : items) {
+            const auto& sprite = sprites.GetSprite(item.spriteID);
+            const auto& textureRect = sprite.getTextureRect();
+
+            // Position on the screen.
+            float x1 = item.bounds.topLeft.x;
+            float y1 = item.bounds.topLeft.y;
+            float x2 = x1 + item.bounds.width;
+            float y2 = y1 + item.bounds.height;
+
+            // Position inside the texture atlas.
+            float u1 = static_cast<float>(textureRect.position.x);
+            float v1 = static_cast<float>(textureRect.position.y);
+            float u2 = u1 + static_cast<float>(textureRect.size.x);
+            float v2 = v1 + static_cast<float>(textureRect.size.y);
+
+            // First triangle.
+            vertices.append({{x1, y1}, sf::Color::White, {u1, v1}});
+            vertices.append({{x2, y1}, sf::Color::White, {u2, v1}});
+            vertices.append({{x1, y2}, sf::Color::White, {u1, v2}});
+
+            // Second triangle.
+            vertices.append({{x1, y2}, sf::Color::White, {u1, v2}});
+            vertices.append({{x2, y1}, sf::Color::White, {u2, v1}});
+            vertices.append({{x2, y2}, sf::Color::White, {u2, v2}});
+        }
+
+        // Draw the entire vertex array using one texture.
+        sf::RenderStates states;
+        states.texture = &sprites.GetTexture();
+
+        if (vertices.getVertexCount() > 0) {
+            window->draw(vertices, states);
+        }
+
+        return kContinue;
+    }
 };
 
 }  // namespace ECSEngine

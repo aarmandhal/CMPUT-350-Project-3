@@ -8,6 +8,9 @@
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
+#include <string>
+#include <vector>
+
 namespace ECSEngine {
 
 // The sprite rectangle is relative to the entity location in the world
@@ -16,8 +19,22 @@ class SpriteComponent {
 public:
     SpriteID textureID;
     Rect bounds;
-    bool worldSpace;  // If false, this sprite is drawn in screen space instead of world space
-private:
+    bool worldSpace;
+
+    // drawing layer
+    int layer = 128;
+
+    // shader name, empty means no shader
+    std::string shader;
+
+    // animation frames
+    std::vector<SpriteID> frames;
+
+    // animation timing
+    float frameTime = 0.1f;
+    float elapsed = 0.0f;
+    size_t frame = 0;
+    bool loop = true;
 };
 
 }  // namespace ECSEngine
