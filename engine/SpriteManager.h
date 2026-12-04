@@ -5,6 +5,7 @@
 #include "MathUtil.h"
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
+#include <SFML/Graphics/Image.hpp>
 
 #include <vector>
 #include <string>
@@ -15,7 +16,7 @@ using SpriteID = size_t;
 
 class SpriteManager {
 public:
-    SpriteManager() = default;
+    SpriteManager();
     ~SpriteManager() = default;
 
     // loads a texture if it has not already been loaded
@@ -31,13 +32,29 @@ public:
     // throws std::out_of_range if the id was not returned by RegisterTexture
     sf::Sprite& GetSprite(SpriteID id);
 
+    sf::Texture& GetTexture() {
+        return mTexture;
+    }
+
 private:
 
-    // store textures using their file paths
-    std::unordered_map<std::string, sf::Texture> mTextures;
+    // keep source images so we only load each file once
+    std::unordered_map<std::string, sf::Image> mSourceImages;
 
     // store sprites that reference the textures
     std::vector<sf::Sprite> mSprites;
+
+    // shared sprite sheet
+    sf::Image mAtlasImage;
+    sf::Texture mTexture;
+
+    // track sprites already registered
+    std::unordered_map<std::string, SpriteID> mSpriteMap;
+
+    // track where the next sprite goes
+    int mRowMinY = 0;
+    int mRowMaxY = 0;
+    int mColMinX = 0;
 
 };
 
