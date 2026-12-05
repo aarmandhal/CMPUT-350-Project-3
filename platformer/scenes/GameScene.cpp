@@ -224,13 +224,28 @@ ScenePtr BuildGameScene(EngineV& engine) {
                                                   {{832.0f, 832.0f - i * 64.0f}, 64.0f, 64.0f});
     }
 
-    // jungle sky far background
-    LoadMap(*scene, sprites, gResourcePath, "temple_sky.map", 104);
+    // sky background
+    LoadMap(*scene, sprites, gResourcePath, "temple_sky.map", 96);
 
-    // trees and vines middle background
-    // LoadMap(*scene, sprites, gResourcePath, "temple_scenery.map", 116);
+    // far trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_far_trees.map", 104);
 
-    // platforms and hazards normal gameplay layer
+    // middle trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_mid_trees.map", 110);
+
+    // hanging vines
+    LoadMap(*scene, sprites, gResourcePath, "temple_vines.map", 112);
+
+    // bushes tucked behind the closer trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_bushes.map", 116);
+
+    // closer trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_scenery.map", 116);
+
+    // grass in front of the trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_grass.map", 124);
+
+    // platforms and hazards
     LoadMap(*scene, sprites, gResourcePath, "temple_world.map", 128);
 
     // TODO: test spawner setup once EntityManager iteration is implemented by other group member
@@ -264,7 +279,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
     // set players sprite and bounds
     ECSEngine::SpriteComponent playerSpriteComponent{};
     playerSpriteComponent.textureID = playerSprite;
-    playerSpriteComponent.bounds = {{-24, -48}, 96, 96};
+    playerSpriteComponent.bounds = {{-24, -24}, 96, 96};
     playerSpriteComponent.worldSpace = true;
     playerSpriteComponent.layer = 128;
 
