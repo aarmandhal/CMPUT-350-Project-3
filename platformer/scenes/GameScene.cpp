@@ -19,7 +19,7 @@
 #include "SpriteSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
-             const std::string& file) {
+             const std::string& file, int layer) {
     std::ifstream mapFile(path + file);
 
     if (!mapFile.is_open()) {
@@ -151,6 +151,7 @@ void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string&
             sprite.textureID = tile->second.spriteID;
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
+            sprite.layer = layer;
 
             // add the sprite component to the entity
             entities.AddComponent(id, sprite);
@@ -192,6 +193,17 @@ ScenePtr BuildGameScene(EngineV& engine) {
     ScenePtr scene = engine.MakeScene();
     scene->SetDrawsWhenCovered(true);
 
+    // load temple shaders
+    scene->GetShaderManager().RegisterShader(
+        gResourcePath + "temple/key_glow.frag",
+        "key_glow"
+    );
+
+    scene->GetShaderManager().RegisterShader(
+        gResourcePath + "temple/torch_flicker.frag",
+        "torch_flicker"
+    );
+
     // Load maps
     // get sprite and entity managers
     auto& sprites = engine.GetSpriteManager();
@@ -199,7 +211,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // register player, star and digit sprites
     ECSEngine::SpriteID playerSprite = sprites.RegisterTexture(
-        gResourcePath + "spritesheet-characters-default.png", {{0, 0}, 128, 128});
+        gResourcePath + "temple/explorer_animations.png", {{0, 0}, 64, 64});
     ECSEngine::SpriteID starSprite = sprites.RegisterTexture(
         gResourcePath + "spritesheet-tiles-default.png", {{640, 320}, 64, 64});
     ECSEngine::SpriteID digitSprites[10];
@@ -210,11 +222,14 @@ ScenePtr BuildGameScene(EngineV& engine) {
                                                   {{832.0f, 832.0f - i * 64.0f}, 64.0f, 64.0f});
     }
 
-    // load background first
-    LoadMap(*scene, sprites, gResourcePath, "sky.map");
+    // jungle sky far background
+    LoadMap(*scene, sprites, gResourcePath, "temple_sky.map", 104);
 
-    // load gameplay world
-    LoadMap(*scene, sprites, gResourcePath, "world.map");
+    // trees and vines middle background
+    // LoadMap(*scene, sprites, gResourcePath, "temple_scenery.map", 116);
+
+    // platforms and hazards normal gameplay layer
+    LoadMap(*scene, sprites, gResourcePath, "temple_world.map", 128);
 
     // TODO: test spawner setup once EntityManager iteration is implemented by other group member
     // find the spawner created by the map
@@ -249,6 +264,20 @@ ScenePtr BuildGameScene(EngineV& engine) {
     playerSpriteComponent.textureID = playerSprite;
     playerSpriteComponent.bounds = {{-24, -48}, 96, 96};
     playerSpriteComponent.worldSpace = true;
+    playerSpriteComponent.layer = 128;
+
+    // register explorers idle animation frames
+    for (int i = 0; i < 8; i++) {
+        ECSEngine::SpriteID frameID = sprites.RegisterTexture(
+            gResourcePath + "temple/explorer_animations.png",
+            {{static_cast<float>(i * 64), 0.0f}, 64.0f, 64.0f}
+        );
+
+        playerSpriteComponent.frames.push_back(frameID);
+    }
+
+    playerSpriteComponent.frameTime = 0.12f;
+
     entities.AddComponent(playerID, playerSpriteComponent);
 
     // store players velocity so movement system can update the player
@@ -367,6 +396,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     starSpriteComponent.bounds = {{0, 0}, 32, 32};
     starSpriteComponent.worldSpace = true;
+    starSpriteComponent.shader = "key_glow";
 
     entities.AddComponent(starID, starSpriteComponent);
 
