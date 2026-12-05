@@ -25,6 +25,9 @@ public:
     // drawing layer
     int layer = 128;
 
+    // flip sprite when facing left
+    bool flipX = false;
+
     // sprite color (white means no tint)
     sf::Color tint = sf::Color::White;
 

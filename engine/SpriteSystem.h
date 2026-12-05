@@ -26,7 +26,7 @@ public:
         return name;
     }
 
-    // Keep drawing the game while paused.
+    // still render sprites when game is paused
     bool RunsWhenPaused() const override {
         return true;
     }
@@ -38,18 +38,19 @@ public:
         auto& windowManager = scene->GetWindowManager();
         auto window = windowManager.GetWindow();
 
-        // Information needed to draw each sprite.
+        // keep sprite data needed for rendering
         struct DrawItem {
             SpriteID spriteID;
             Rect bounds;
             int layer;
             std::string shader;
             sf::Color tint;
+            bool flipX;
         };
 
         std::vector<DrawItem> items;
 
-        // Find all entities with sprites.
+        // go through entities and check for sprites
         for (const auto& entity : entities) {
             EntityID id = entity.GetID();
 
@@ -58,18 +59,16 @@ public:
                 continue;
             }
 
-            auto& component =
-                entities.template GetComponent<SpriteComponent>(id);
+            auto& component = entities.template GetComponent<SpriteComponent>(id);
 
-            auto& location =
-                entities.template GetComponent<LocationComponent>(id);
+            auto& location = entities.template GetComponent<LocationComponent>(id);
 
             SpriteID spriteID = component.textureID;
 
-            // Update animated sprites.
+            // handle frames for animated sprites
             if (!component.frames.empty()) {
 
-                // Do not advance animation while paused.
+                // keep current frame if game is paused
                 if (!scene->IsPaused() && component.frameTime > 0.0f) {
 
                     component.elapsed += engine->GetDeltaTime();
@@ -79,7 +78,9 @@ public:
 
                         if (component.frame + 1 < component.frames.size()) {
                             component.frame++;
-                        } else if (component.loop) {
+                        } 
+                        
+                        else if (component.loop) {
                             component.frame = 0;
                         }
                     }
@@ -92,17 +93,15 @@ public:
                 spriteID = component.frames[component.frame];
             }
 
-            // Calculate the sprite position.
+            // use entity location to position sprite
             Rect bounds = component.bounds;
 
             bounds.topLeft.x += location.loc.x;
             bounds.topLeft.y += location.loc.y;
 
-            // Apply parallax based on the drawing layer.
+            // change screen position based on layer
             if (component.worldSpace) {
-                bounds = windowManager.WorldToWindow(
-                    bounds, component.layer
-                );
+                bounds = windowManager.WorldToWindow(bounds, component.layer);
             }
 
             items.push_back({
@@ -110,11 +109,12 @@ public:
                 bounds,
                 component.layer,
                 component.shader,
-                component.tint
+                component.tint, 
+                component.flipX,
             });
         }
 
-        // Draw lower layers first.
+        // sort sprites so back ones render first
         std::stable_sort(
             items.begin(),
             items.end(),
@@ -123,13 +123,13 @@ public:
             }
         );
 
-        // Vertex array for the current batch.
+        // store triangles for current group of sprites
         sf::VertexArray vertices(sf::PrimitiveType::Triangles);
 
         std::string batchShader;
         int batchLayer = 128;
 
-        // Draw one batch with its texture and shader.
+        // send group of sprites to window
         auto drawBatch = [&]() {
 
             if (vertices.getVertexCount() == 0) {
@@ -141,8 +141,7 @@ public:
 
             if (!batchShader.empty()) {
 
-                sf::Shader* shader =
-                    scene->GetShaderManager().GetShader(batchShader);
+                sf::Shader* shader = scene->GetShaderManager().GetShader(batchShader);
 
                 if (shader != nullptr) {
                     shader->setUniform(
@@ -162,10 +161,10 @@ public:
             window->draw(vertices, states);
         };
 
-        // Build the vertex arrays.
+        // add sprite triangles to vertex array
         for (const auto& item : items) {
 
-            // Draw the previous batch if layer or shader changes.
+            // finish current group before switching layers or shaders
             if (vertices.getVertexCount() > 0 &&
                 (item.layer != batchLayer ||
                  item.shader != batchShader)) {
@@ -180,32 +179,37 @@ public:
             const auto& sprite = sprites.GetSprite(item.spriteID);
             const auto& textureRect = sprite.getTextureRect();
 
-            // Sprite position on screen.
+            // get corners of sprite on screen
             float x1 = item.bounds.topLeft.x;
             float y1 = item.bounds.topLeft.y;
 
             float x2 = x1 + item.bounds.width;
             float y2 = y1 + item.bounds.height;
 
-            // Sprite coordinates inside the shared texture atlas.
+            // find sprite area in atlas texture
             float u1 = static_cast<float>(textureRect.position.x);
             float v1 = static_cast<float>(textureRect.position.y);
 
             float u2 = u1 + static_cast<float>(textureRect.size.x);
             float v2 = v1 + static_cast<float>(textureRect.size.y);
 
-            // First triangle.
+            // flip texture when player faces left
+            if (item.flipX) {
+                std::swap(u1, u2);
+            }
+
+            // make first half of sprite
             vertices.append({{x1, y1}, item.tint, {u1, v1}});
             vertices.append({{x2, y1}, item.tint, {u2, v1}});
             vertices.append({{x1, y2}, item.tint, {u1, v2}});
 
-            // Second triangle.
+            // make other half of sprite
             vertices.append({{x1, y2}, item.tint, {u1, v2}});
             vertices.append({{x2, y1}, item.tint, {u2, v1}});
             vertices.append({{x2, y2}, item.tint, {u2, v2}});
         }
 
-        // Draw the last batch.
+        // draw last batch
         drawBatch();
 
         return kContinue;

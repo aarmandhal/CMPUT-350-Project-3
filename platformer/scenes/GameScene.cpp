@@ -17,6 +17,8 @@
 #include "SpawnSystem.h"
 #include "SpriteManager.h"
 #include "SpriteSystem.h"
+#include "systems/PlayerAnimationSystem.h"
+#include <vector>
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file, int layer) {
@@ -266,16 +268,35 @@ ScenePtr BuildGameScene(EngineV& engine) {
     playerSpriteComponent.worldSpace = true;
     playerSpriteComponent.layer = 128;
 
-    // register explorers idle animation frames
-    for (int i = 0; i < 8; i++) {
-        ECSEngine::SpriteID frameID = sprites.RegisterTexture(
-            gResourcePath + "temple/explorer_animations.png",
-            {{static_cast<float>(i * 64), 0.0f}, 64.0f, 64.0f}
-        );
+    // store frames for each animation
+    std::vector<ECSEngine::SpriteID> idleFrames;
+    std::vector<ECSEngine::SpriteID> runFrames;
+    std::vector<ECSEngine::SpriteID> jumpFrames;
+    std::vector<ECSEngine::SpriteID> fallFrames;
 
-        playerSpriteComponent.frames.push_back(frameID);
+    // load all explorer frames
+    for (int i = 0; i < 20; i++) {
+        auto frameID = sprites.RegisterTexture(gResourcePath + "temple/explorer_animations.png", {{static_cast<float>(i * 64), 0.0f}, 64.0f, 64.0f});
+
+        if (i < 8) {
+            idleFrames.push_back(frameID);
+        }
+
+        else if (i < 14) {
+            runFrames.push_back(frameID);
+        }
+
+        else if (i < 18) {
+            jumpFrames.push_back(frameID);
+        }
+
+        else {
+            fallFrames.push_back(frameID);
+        }
     }
 
+    // start with idle animation
+    playerSpriteComponent.frames = idleFrames;
     playerSpriteComponent.frameTime = 0.12f;
 
     entities.AddComponent(playerID, playerSpriteComponent);
@@ -424,8 +445,13 @@ ScenePtr BuildGameScene(EngineV& engine) {
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ScoreSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
+
+    // update player animation before drawing
+    sm.AddSystem(std::make_unique<ECSEngine::PlayerAnimationSystem<COMPONENTS>>(playerID, idleFrames, runFrames, jumpFrames, fallFrames));
+
+    // draw sprites after other systems
+    sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
     return scene;
 }
