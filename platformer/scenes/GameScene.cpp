@@ -19,6 +19,7 @@
 #include "SpriteSystem.h"
 #include "systems/PlayerAnimationSystem.h"
 #include <vector>
+#include "ParticleSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file, int layer) {
@@ -268,6 +269,91 @@ ScenePtr BuildGameScene(EngineV& engine) {
         spawn.totalSpawns = 10;
     }
 
+    // register torch sprite
+    ECSEngine::SpriteID torchSprite = sprites.RegisterTexture(gResourcePath + "spritesheet-tiles-default.png", {{0, 384}, 64, 64});
+
+    // positions for torches across the level
+    float torchPositions[] = {
+        480.0f,
+        2304.0f,
+        4400.0f,
+        7200.0f,
+        10816.0f
+    };
+
+    // create torches
+    for (float x : torchPositions) {
+        ECSEngine::EntityID torchID = entities.CreateEntity("torch");
+
+        // set torch position
+        ECSEngine::LocationComponent torchLocation{};
+        torchLocation.loc = {x, 596.0f};
+        entities.AddComponent(torchID, torchLocation);
+
+        // set torch sprite and shader
+        ECSEngine::SpriteComponent torchComponent{};
+        torchComponent.textureID = torchSprite;
+        torchComponent.bounds = {{0, 0}, 48, 72};
+        torchComponent.worldSpace = true;
+        torchComponent.layer = 128;
+        torchComponent.shader = "torch_flicker";
+
+        entities.AddComponent(torchID, torchComponent);
+
+        // make the torch release embers
+        ECSEngine::EmitterComponent torchEmitter{};
+
+        torchEmitter.spriteID = torchSprite;
+        torchEmitter.interval = 0.15f;
+        torchEmitter.particleLifetime = 0.8f;
+
+        torchEmitter.velocity = {0.0f, -45.0f};
+        torchEmitter.offset = {24.0f, 8.0f};
+
+        torchEmitter.size = 10.0f;
+        torchEmitter.layer = 127;
+        torchEmitter.tint = sf::Color(255, 165, 60);
+
+        entities.AddComponent(torchID, torchEmitter);
+    }
+
+    // register key sprite
+    ECSEngine::SpriteID keySprite = sprites.RegisterTexture(gResourcePath + "spritesheet-tiles-default.png", {{768, 64}, 64, 64});
+
+    // create goal key
+    ECSEngine::EntityID keyID = entities.CreateEntity("goal_key");
+
+    // set key position
+    ECSEngine::LocationComponent keyLocation{};
+    keyLocation.loc = {1000.0f, 560.0f};
+    entities.AddComponent(keyID, keyLocation);
+
+    // set key sprite and glow
+    ECSEngine::SpriteComponent keyComponent{};
+    keyComponent.textureID = keySprite;
+    keyComponent.bounds = {{0, 0}, 64, 64};
+    keyComponent.worldSpace = true;
+    keyComponent.layer = 128;
+    keyComponent.shader = "key_glow";
+
+    entities.AddComponent(keyID, keyComponent);
+
+    // make the key release sparkles
+    ECSEngine::EmitterComponent keyEmitter{};
+
+    keyEmitter.spriteID = starSprite;
+    keyEmitter.interval = 0.07f;
+    keyEmitter.particleLifetime = 1.4f;
+
+    keyEmitter.velocity = {0.0f, -45.0f};
+    keyEmitter.offset = {32.0f, 12.0f};
+
+    keyEmitter.size = 16.0f;
+    keyEmitter.layer = 127;
+    keyEmitter.tint = sf::Color(255, 235, 100);
+
+    entities.AddComponent(keyID, keyEmitter);
+
     // Place player
     ECSEngine::EntityID playerID = entities.CreateEntity("player");
 
@@ -461,6 +547,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
     sm.AddSystem(std::make_unique<ECSEngine::ScoreSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());
 
     // update player animation before drawing
     sm.AddSystem(std::make_unique<ECSEngine::PlayerAnimationSystem<COMPONENTS>>(playerID, idleFrames, runFrames, jumpFrames, fallFrames));
