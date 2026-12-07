@@ -13,13 +13,14 @@
 #include "InputSystem.h"
 #include "MathUtil.h"
 #include "MovementSystem.h"
-#include "ScoreSystem.h"
 #include "SpawnSystem.h"
 #include "SpriteManager.h"
 #include "SpriteSystem.h"
 #include "systems/PlayerAnimationSystem.h"
 #include <vector>
 #include "ParticleSystem.h"
+#include "MovingHazardSystem.h"
+#include "systems/KeyCollectionSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file, int layer) {
@@ -320,39 +321,59 @@ ScenePtr BuildGameScene(EngineV& engine) {
     // register key sprite
     ECSEngine::SpriteID keySprite = sprites.RegisterTexture(gResourcePath + "spritesheet-tiles-default.png", {{768, 64}, 64, 64});
 
-    // create goal key
-    ECSEngine::EntityID keyID = entities.CreateEntity("goal_key");
+    // key and checkpoint positions
+    struct KeySpot {
+        float x;
+        float checkpointX;
+    };
 
-    // set key position
-    ECSEngine::LocationComponent keyLocation{};
-    keyLocation.loc = {1000.0f, 560.0f};
-    entities.AddComponent(keyID, keyLocation);
+    KeySpot keySpots[] = {
+        {1280.0f, 1408.0f},
+        {6720.0f, 6848.0f},
+        {10880.0f, 10944.0f}
+    };
 
-    // set key sprite and glow
-    ECSEngine::SpriteComponent keyComponent{};
-    keyComponent.textureID = keySprite;
-    keyComponent.bounds = {{0, 0}, 64, 64};
-    keyComponent.worldSpace = true;
-    keyComponent.layer = 128;
-    keyComponent.shader = "key_glow";
+    // create the three keys
+    for (int i = 0; i < 3; i++) {
+        ECSEngine::EntityID keyID = entities.CreateEntity("treasure_key");
 
-    entities.AddComponent(keyID, keyComponent);
+        // set key position
+        ECSEngine::LocationComponent keyLocation{};
+        keyLocation.loc = {keySpots[i].x, 560.0f};
+        entities.AddComponent(keyID, keyLocation);
 
-    // make the key release sparkles
-    ECSEngine::EmitterComponent keyEmitter{};
+        // set key sprite and glow
+        ECSEngine::SpriteComponent keyComponent{};
+        keyComponent.textureID = keySprite;
+        keyComponent.bounds = {{0, 0}, 64, 64};
+        keyComponent.worldSpace = true;
+        keyComponent.layer = 128;
+        keyComponent.shader = "key_glow";
 
-    keyEmitter.spriteID = starSprite;
-    keyEmitter.interval = 0.07f;
-    keyEmitter.particleLifetime = 1.4f;
+        entities.AddComponent(keyID, keyComponent);
 
-    keyEmitter.velocity = {0.0f, -45.0f};
-    keyEmitter.offset = {32.0f, 12.0f};
+        // set the checkpoint for this key
+        ECSEngine::KeyComponent key{};
+        key.number = i + 1;
+        key.checkpoint = {keySpots[i].checkpointX, 560.0f};
+        entities.AddComponent(keyID, key);
 
-    keyEmitter.size = 16.0f;
-    keyEmitter.layer = 127;
-    keyEmitter.tint = sf::Color(255, 235, 100);
+        // make the key release sparkles
+        ECSEngine::EmitterComponent keyEmitter{};
 
-    entities.AddComponent(keyID, keyEmitter);
+        keyEmitter.spriteID = starSprite;
+        keyEmitter.interval = 0.07f;
+        keyEmitter.particleLifetime = 1.4f;
+
+        keyEmitter.velocity = {0.0f, -45.0f};
+        keyEmitter.offset = {32.0f, 12.0f};
+
+        keyEmitter.size = 16.0f;
+        keyEmitter.layer = 127;
+        keyEmitter.tint = sf::Color(255, 235, 100);
+
+        entities.AddComponent(keyID, keyEmitter);
+    }
 
     // Place player
     ECSEngine::EntityID playerID = entities.CreateEntity("player");
@@ -431,40 +452,36 @@ ScenePtr BuildGameScene(EngineV& engine) {
     playerRespawn.loc = playerLocation.loc;
     entities.AddComponent(playerID, playerRespawn);
 
-    // Setup score component
-    // store score separately from entities displaying its digits
-    ECSEngine::EntityID scoreID = entities.CreateEntity("score");
-    ECSEngine::ScoreComponent score{};
-    score.score = 0;
+    // display a small key icon on screen
+    ECSEngine::EntityID keyIconID = entities.CreateEntity("key_icon");
 
-    // give ScoreSystem access to the sprite for each number
-    for (int i = 0; i < 10; i++) {
-        score.digitTextureID[i] = digitSprites[i];
-    }
+    ECSEngine::LocationComponent iconLocation{};
+    iconLocation.loc = {20.0f, 72.0f};
+    entities.AddComponent(keyIconID, iconLocation);
 
-    // use three separate entities so each digit can update independently
-    for (int i = 0; i < 3; i++) {
-        ECSEngine::EntityID digitID = entities.CreateEntity("digit");
+    ECSEngine::SpriteComponent iconSprite{};
+    iconSprite.textureID = keySprite;
+    iconSprite.bounds = {{0, 0}, 32, 32};
+    iconSprite.worldSpace = false;
+    iconSprite.layer = 255;
+    entities.AddComponent(keyIconID, iconSprite);
 
-        // offset each digit horizontally to prevent overlapping
-        ECSEngine::LocationComponent digitLocation{};
-        digitLocation.loc = {20.0f + i * 36.0f, 20.0f};
-        entities.AddComponent(digitID, digitLocation);
+    // create the key count digit
+    ECSEngine::EntityID keyCounterID = entities.CreateEntity("key_counter");
 
-        // all digits initially display zero
-        ECSEngine::SpriteComponent digitSprite{};
-        digitSprite.textureID = digitSprites[0];
-        digitSprite.bounds = {{0, 0}, 32, 32};
+    ECSEngine::LocationComponent counterLocation{};
+    counterLocation.loc = {60.0f, 72.0f};
+    entities.AddComponent(keyCounterID, counterLocation);
 
-        // screen space keeps score in place when camera moves
-        digitSprite.worldSpace = false;
-        entities.AddComponent(digitID, digitSprite);
+    ECSEngine::SpriteComponent counterSprite{};
+    counterSprite.textureID = digitSprites[0];
+    counterSprite.bounds = {{0, 0}, 32, 32};
+    counterSprite.worldSpace = false;
+    counterSprite.layer = 255;
+    entities.AddComponent(keyCounterID, counterSprite);
 
-        // ScoreSystem uses these ids to update the correct digit entities
-        score.digitID[i] = digitID;
-    }
-
-    entities.AddComponent(scoreID, score);
+    ECSEngine::KeyProgressComponent progress{};
+    entities.AddComponent(keyCounterID, progress);
 
     // Setup Camera
     // keep camera settings in a separate entity
@@ -473,10 +490,10 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // initialize camera at the players starting position
     camera.position = playerLocation.loc;
-    camera.worldUnitsPerPixel = 1.0f;
+    camera.worldUnitsPerPixel = 1.25f;
 
     // allow player to move within the center region before following
-    camera.softExclusion = {{307.2f, 0.0f}, 409.6f, 768.0f};
+    camera.softExclusion = {{220.0f, 0.0f}, 220.0f, 768.0f};
 
     // keep player within the outer screen boundaries
     camera.hardExclusion = {{102.4f, 0.0f}, 819.2f, 768.0f};
@@ -537,14 +554,89 @@ ScenePtr BuildGameScene(EngineV& engine) {
     ECSEngine::MovementComponent starMovement{};
     entities.AddComponent(starID, starMovement);
 
+
+    // register the moving spike sprite
+    ECSEngine::SpriteID hazardSprite = sprites.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png",
+        {{1024, 960}, 64, 64}
+    );
+
+    // positions and speeds for the moving obstacles
+    struct HazardSpot {
+        float x;
+        float y;
+        bool vertical;
+        float distance;
+        float speed;
+    };
+
+    HazardSpot hazardSpots[] = {
+        // medium section
+        {4800.0f, 490.0f, true, 100.0f, 65.0f},
+        {5800.0f, 500.0f, true, 95.0f, 85.0f},
+
+        // hard section
+        {8400.0f, 570.0f, false, 180.0f, 110.0f},
+        {9600.0f, 570.0f, false, 180.0f, 135.0f},
+        {11200.0f, 570.0f, false, 160.0f, 150.0f}
+    };
+
+    // create the moving obstacles
+    for (const auto& spot : hazardSpots) {
+        ECSEngine::EntityID id = entities.CreateEntity("moving_hazard");
+
+        // set starting position
+        ECSEngine::LocationComponent location{};
+        location.loc = {spot.x, spot.y};
+        entities.AddComponent(id, location);
+
+        // set sprite
+        ECSEngine::SpriteComponent sprite{};
+        sprite.textureID = hazardSprite;
+        sprite.bounds = {{0, 0}, 48, 48};
+        sprite.worldSpace = true;
+        sprite.layer = 128;
+        entities.AddComponent(id, sprite);
+
+        // set movement limits
+        ECSEngine::MovingHazardComponent hazard{};
+        hazard.vertical = spot.vertical;
+        hazard.speed = spot.speed;
+
+        if (spot.vertical) {
+            hazard.minPosition = spot.y;
+            hazard.maxPosition = spot.y + spot.distance;
+        } 
+        
+        else {
+            hazard.minPosition = spot.x;
+            hazard.maxPosition = spot.x + spot.distance;
+        }
+
+        entities.AddComponent(id, hazard);
+
+        // make the obstacle damage the player
+        ECSEngine::CollisionComponent collision{};
+        collision.staticEntity = true;
+        collision.doesDamage = true;
+        collision.collisionBox = {{8, 8}, 32, 32};
+        collision.previousCollisionBox = {
+            {spot.x + 8, spot.y + 8}, 32, 32
+        };
+
+        entities.AddComponent(id, collision);
+    }
+
+
     // Add all systems
     auto& sm = scene->GetSystemManager();
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::InputSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::GravitySystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::MovingHazardSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::ScoreSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::KeyCollectionSystem<COMPONENTS>>(playerID, keyCounterID, digitSprites));
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());

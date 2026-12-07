@@ -19,6 +19,8 @@
 
 #include "ParticleComponent.h"
 #include "EmitterComponent.h"
+#include "MovingHazardComponent.h"
+#include "components/KeyComponents.h"
 
 // every component type the game uses, one per line
 // clang-format off
@@ -36,7 +38,10 @@
     ECSEngine::ScoreComponent,      \
     ECSEngine::RespawnComponent,     \
     ECSEngine::ParticleComponent,   \
-    ECSEngine::EmitterComponent
+    ECSEngine::EmitterComponent,    \
+    ECSEngine::MovingHazardComponent, \
+    ECSEngine::KeyComponent,          \
+    ECSEngine::KeyProgressComponent
 // clang-format on
 
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;
