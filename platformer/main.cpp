@@ -2,7 +2,7 @@
 #include <string>
 
 #include "GameTypes.h"
-#include "scenes/GameScene.h"
+#include "scenes/MenuScene.h"
 
 std::string gResourcePath = "../assets/";
 
@@ -22,7 +22,8 @@ int main(int argc, char* argv[]) {
     sounds.RegisterSound(gResourcePath + "footstep_grass_003.ogg", "land");
     sounds.RegisterSound(gResourcePath + "sfx_gem.ogg", "collect");
 
-    engine.AddScene(BuildGameScene(engine));
+    // start on the main menu, play pushes the game on top of it
+    engine.AddScene(BuildMenuScene(engine));
     engine.Run();
     return 0;
 }

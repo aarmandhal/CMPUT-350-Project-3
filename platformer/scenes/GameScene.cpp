@@ -1,3 +1,5 @@
+#include "GameScene.h"
+
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -8,7 +10,6 @@
 #include "CameraSystem.h"
 #include "CollisionLateSystem.h"
 #include "CollisionSystem.h"
-#include "GameScene.h"
 #include "GravitySystem.h"
 #include "InputSystem.h"
 #include "MathUtil.h"
@@ -17,6 +18,7 @@
 #include "SpawnSystem.h"
 #include "SpriteManager.h"
 #include "SpriteSystem.h"
+#include "systems/PauseTriggerSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file) {
@@ -389,6 +391,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
     auto& sm = scene->GetSystemManager();
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::InputSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<PauseTriggerSystem>());
     sm.AddSystem(std::make_unique<ECSEngine::GravitySystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());

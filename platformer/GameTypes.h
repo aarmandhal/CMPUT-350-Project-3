@@ -16,6 +16,7 @@
 #include "ScoreComponent.h"
 #include "SpawnComponent.h"
 #include "SpriteComponent.h"
+#include "components/GameFlowComponents.h"
 
 // every component type the game uses, one per line
 // clang-format off
@@ -31,7 +32,8 @@
     ECSEngine::GravityComponent,    \
     ECSEngine::CameraShake,         \
     ECSEngine::ScoreComponent,      \
-    ECSEngine::RespawnComponent
+    ECSEngine::RespawnComponent,    \
+    MenuComponent
 // clang-format on
 
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;

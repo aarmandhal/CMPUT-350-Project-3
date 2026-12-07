@@ -88,8 +88,7 @@ public:
     }
     bool WasKeyPressed(sf::Keyboard::Scancode key) const override {
         if (key == sf::Keyboard::Scancode::Unknown) return false;
-        auto i = static_cast<std::size_t>(key);
-        return mKeyDown.test(i) && !mLastKeyDown.test(i);
+        return mKeyPressed.test(static_cast<std::size_t>(key));
     }
     float GetDeltaTime() const override { return mDeltaTime; }
     float GetTime() const override { return mStartClock.getElapsedTime().asSeconds(); }
@@ -115,8 +114,8 @@ private:
     std::vector<std::shared_ptr<SceneView<Components...>>> mNewScenes;
     std::size_t mPendingPops = 0;
 
-    // keys held now and last frame (indexed by scancode)
-    std::bitset<sf::Keyboard::ScancodeCount> mKeyDown, mLastKeyDown;
+    // keys held now, and keys that got a press event this frame
+    std::bitset<sf::Keyboard::ScancodeCount> mKeyDown, mKeyPressed;
 
     sf::Clock mStartClock;  // never restarted: GetTime
     sf::Clock mFrameClock;  // restarted every frame: GetDeltaTime
@@ -170,31 +169,47 @@ void ECSEngine<Components...>::Run() {
         mDeltaTime = std::min(mFrameClock.restart().asSeconds(), kMaxDeltaTime);
         window->clear(sf::Color::Black);
 
-        // for now only the top scene runs (Step 2 adds drawing the scenes underneath)
-        // the local shared_ptr keeps the scene alive while its systems run
-        auto top = mScenes.back();
-        top->SetPaused(false);
-        tSceneReturn result = top->DoOneFrame(this);
+        // find the lowest scene that is still visible under the ones above it
+        std::size_t first = mScenes.size() - 1;
+        while (first > 0 && mScenes[first - 1]->DrawsWhenCovered()) {
+            first--;
+        }
+
+        // hidden scenes don't run at all
+        for (std::size_t i = 0; i < first; i++) {
+            mScenes[i]->SetPaused(true);
+        }
+
+        // copy the visible scenes: the shared_ptrs keep each one alive while its systems run
+        std::vector<std::shared_ptr<SceneView<Components...>>> visible(
+            mScenes.begin() + static_cast<std::ptrdiff_t>(first), mScenes.end());
+        std::vector<std::shared_ptr<SceneView<Components...>>> finished;
+
+        // run bottom to top, so the top scene is drawn last
+        for (std::size_t i = 0; i < visible.size(); i++) {
+            bool isTop = (i + 1 == visible.size());
+            visible[i]->SetPaused(!isTop && visible[i]->PausesWhenCovered());
+            if (visible[i]->DoOneFrame(this) == kSceneDone) {
+                finished.push_back(visible[i]);
+            }
+        }
 
         // draw debug boxes on top of the game, then show the finished frame
         DebugDraw();
         window->display();
 
-        // a scene that is done is removed after its frame, never during it
-        if (result == kSceneDone) {
-            mScenes.erase(std::find(mScenes.begin(), mScenes.end(), top));
+        // a scene that is done is removed after the frame, never during it
+        for (auto& scene : finished) {
+            mScenes.erase(std::remove(mScenes.begin(), mScenes.end(), scene), mScenes.end());
         }
     }
 }
 
 template <typename... Components>
 bool ECSEngine<Components...>::ProcessEvents() {
-    // save this frame's keys as "last frame" before reading new events,
-    // so InputSystem can tell when a key was just pressed
-
     // only the top scene gets input, so a paused game underneath ignores keys
     auto& entities = mScenes.back()->GetEntityManager();
-    mLastKeyDown = mKeyDown;
+    mKeyPressed.reset();
 
     for (auto& entity : entities) {
         EntityID id = entity.GetID();
@@ -211,6 +226,11 @@ bool ECSEngine<Components...>::ProcessEvents() {
         if (event->is<sf::Event::Closed>()) {
             window->close();
             return false;
+        }
+
+        if (event->is<sf::Event::FocusLost>()) {
+            mKeyDown.reset();
+            continue;
         }
 
         // work out which key changed and whether it went down or up
@@ -234,16 +254,18 @@ bool ECSEngine<Components...>::ProcessEvents() {
         if (isDown && code == sf::Keyboard::Scancode::F1) debug = !debug;
 
         // engine-level key state (IsKeyDown / WasKeyPressed)
-        mKeyDown[static_cast<std::size_t>(code)] = isDown;
+        auto index = static_cast<std::size_t>(code);
+        mKeyDown[index] = isDown;
+        if (isDown) {
+            mKeyPressed.set(index);
+        }
+    }
 
-        // record the key state in every entity that takes input
-        // the scancode is used as the index into the keydown bitset
-        for (auto& entity : entities) {
-            EntityID id = entity.GetID();
-            if (entities.template HasComponent<InputComponent>(id)) {
-                entities.template GetComponent<InputComponent>(id)
-                    .keydown[static_cast<std::size_t>(code)] = isDown;
-            }
+    // give every entity that takes input the whole key state at once
+    for (auto& entity : entities) {
+        EntityID id = entity.GetID();
+        if (entities.template HasComponent<InputComponent>(id)) {
+            entities.template GetComponent<InputComponent>(id).keydown = mKeyDown;
         }
     }
     return true;
