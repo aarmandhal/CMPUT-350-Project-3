@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "CameraSystem.h"
 #include "CollisionLateSystem.h"
@@ -14,14 +15,19 @@
 #include "InputSystem.h"
 #include "MathUtil.h"
 #include "MovementSystem.h"
-#include "ScoreSystem.h"
+#include "MovingHazardSystem.h"
+#include "ParticleSystem.h"
 #include "SpawnSystem.h"
 #include "SpriteManager.h"
 #include "SpriteSystem.h"
+#include "systems/KeyCollectionSystem.h"
 #include "systems/PauseTriggerSystem.h"
+#include "systems/PlayerAnimationSystem.h"
+#include "systems/TreasureSystem.h"
+
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
-             const std::string& file) {
+             const std::string& file, int layer) {
     std::ifstream mapFile(path + file);
 
     if (!mapFile.is_open()) {
@@ -153,6 +159,7 @@ void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string&
             sprite.textureID = tile->second.spriteID;
             sprite.bounds = {{0, 0}, tileWidth, tileHeight};
             sprite.worldSpace = true;
+            sprite.layer = layer;
 
             // add the sprite component to the entity
             entities.AddComponent(id, sprite);
@@ -194,14 +201,20 @@ ScenePtr BuildGameScene(EngineV& engine) {
     ScenePtr scene = engine.MakeScene();
     scene->SetDrawsWhenCovered(true);
 
+    // load temple shaders
+    scene->GetShaderManager().RegisterShader(gResourcePath + "temple/key_glow.frag", "key_glow");
+
+    scene->GetShaderManager().RegisterShader(gResourcePath + "temple/torch_flicker.frag",
+                                             "torch_flicker");
+
     // Load maps
     // get sprite and entity managers
     auto& sprites = engine.GetSpriteManager();
     auto& entities = scene->GetEntityManager();
 
     // register player, star and digit sprites
-    ECSEngine::SpriteID playerSprite = sprites.RegisterTexture(
-        gResourcePath + "spritesheet-characters-default.png", {{0, 0}, 128, 128});
+    ECSEngine::SpriteID playerSprite =
+        sprites.RegisterTexture(gResourcePath + "temple/explorer_animations.png", {{0, 0}, 64, 64});
     ECSEngine::SpriteID starSprite = sprites.RegisterTexture(
         gResourcePath + "spritesheet-tiles-default.png", {{640, 320}, 64, 64});
     ECSEngine::SpriteID digitSprites[10];
@@ -212,11 +225,32 @@ ScenePtr BuildGameScene(EngineV& engine) {
                                                   {{832.0f, 832.0f - i * 64.0f}, 64.0f, 64.0f});
     }
 
-    // load background first
-    LoadMap(*scene, sprites, gResourcePath, "sky.map");
+    // sky background
+    LoadMap(*scene, sprites, gResourcePath, "temple_sky.map", 96);
 
-    // load gameplay world
-    LoadMap(*scene, sprites, gResourcePath, "world.map");
+    // far trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_far_trees.map", 104);
+
+    // middle trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_mid_trees.map", 110);
+
+    // vines hanging between the closer trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_vines.map", 116);
+
+    // closer trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_scenery.map", 116);
+
+    // dark shadow inside the pits so they look deep
+    LoadMap(*scene, sprites, gResourcePath, "temple_pits.map", 128);
+
+    // platforms and hazards
+    LoadMap(*scene, sprites, gResourcePath, "temple_world.map", 128);
+
+    // grass sits right on the ground so it never floats over pits
+    LoadMap(*scene, sprites, gResourcePath, "temple_grass.map", 128);
+
+    // ivy hanging under the temple blocks
+    LoadMap(*scene, sprites, gResourcePath, "temple_ivy.map", 128);
 
     // TODO: test spawner setup once EntityManager iteration is implemented by other group member
     // find the spawner created by the map
@@ -238,6 +272,142 @@ ScenePtr BuildGameScene(EngineV& engine) {
         spawn.totalSpawns = 10;
     }
 
+    // register torch sprite
+    ECSEngine::SpriteID torchSprite = sprites.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png", {{0, 384}, 64, 64});
+
+    // positions for torches across the level
+    float torchPositions[] = {448.0f,   4608.0f,  8832.0f,  9280.0f,  12864.0f, 14528.0f, 16768.0f,
+                              19072.0f, 20544.0f, 22912.0f, 26240.0f, 26944.0f, 29568.0f, 29824.0f,
+                              31296.0f, 34048.0f, 34752.0f, 35840.0f, 36992.0f};
+
+    // create torches
+    for (float x : torchPositions) {
+        ECSEngine::EntityID torchID = entities.CreateEntity("torch");
+
+        // set torch position
+        ECSEngine::LocationComponent torchLocation{};
+        torchLocation.loc = {x, 596.0f};
+        entities.AddComponent(torchID, torchLocation);
+
+        // set torch sprite and shader
+        ECSEngine::SpriteComponent torchComponent{};
+        torchComponent.textureID = torchSprite;
+        torchComponent.bounds = {{0, 0}, 48, 72};
+        torchComponent.worldSpace = true;
+        torchComponent.layer = 128;
+        torchComponent.shader = "torch_flicker";
+
+        entities.AddComponent(torchID, torchComponent);
+
+        // make the torch release embers
+        ECSEngine::EmitterComponent torchEmitter{};
+
+        torchEmitter.spriteID = torchSprite;
+        torchEmitter.interval = 0.15f;
+        torchEmitter.particleLifetime = 0.8f;
+
+        torchEmitter.velocity = {0.0f, -45.0f};
+        torchEmitter.offset = {24.0f, 8.0f};
+
+        torchEmitter.size = 10.0f;
+        torchEmitter.layer = 127;
+        torchEmitter.tint = sf::Color(255, 165, 60);
+
+        entities.AddComponent(torchID, torchEmitter);
+    }
+
+    // register key sprite
+    ECSEngine::SpriteID keySprite = sprites.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png", {{768, 64}, 64, 64});
+
+    // register the chest frames from closed to open
+    std::vector<ECSEngine::SpriteID> chestFrames;
+
+    for (int i = 0; i < 5; i++) {
+        chestFrames.push_back(sprites.RegisterTexture(
+            gResourcePath + "temple/chest/chest_0" + std::to_string(i) + ".png", {{0, 0}, 48, 32}));
+    }
+
+    // key and checkpoint positions
+    struct KeySpot {
+        float x;
+        float y;
+        float checkpointX;
+        float checkpointY;
+    };
+
+    KeySpot keySpots[] = {// key 1 sits on top of the jungle staircase
+                          {8064.0f, 176.0f, 8704.0f, 560.0f},
+
+                          // key 2 is at the top of the temple climb
+                          {18688.0f, 112.0f, 19200.0f, 560.0f},
+
+                          // key 3 is on a high ledge you reach with a wall hop
+                          {33632.0f, 48.0f, 33984.0f, 560.0f}};
+
+    // create the three keys
+    for (int i = 0; i < 3; i++) {
+        ECSEngine::EntityID keyID = entities.CreateEntity("treasure_key");
+
+        // set key position
+        ECSEngine::LocationComponent keyLocation{};
+        keyLocation.loc = {keySpots[i].x, keySpots[i].y};
+        entities.AddComponent(keyID, keyLocation);
+
+        // set key sprite and glow
+        ECSEngine::SpriteComponent keyComponent{};
+        keyComponent.textureID = keySprite;
+        keyComponent.bounds = {{0, 0}, 64, 64};
+        keyComponent.worldSpace = true;
+        keyComponent.layer = 128;
+        keyComponent.shader = "key_glow";
+
+        entities.AddComponent(keyID, keyComponent);
+
+        // set the checkpoint for this key
+        ECSEngine::KeyComponent key{};
+        key.number = i + 1;
+        key.checkpoint = {keySpots[i].checkpointX, keySpots[i].checkpointY};
+        entities.AddComponent(keyID, key);
+
+        // make the key release sparkles
+        ECSEngine::EmitterComponent keyEmitter{};
+
+        keyEmitter.spriteID = starSprite;
+        keyEmitter.interval = 0.07f;
+        keyEmitter.particleLifetime = 1.4f;
+
+        keyEmitter.velocity = {0.0f, -45.0f};
+        keyEmitter.offset = {32.0f, 12.0f};
+
+        keyEmitter.size = 16.0f;
+        keyEmitter.layer = 127;
+        keyEmitter.tint = sf::Color(255, 235, 100);
+
+        entities.AddComponent(keyID, keyEmitter);
+    }
+
+    // create treasure chest
+    ECSEngine::EntityID chestID = entities.CreateEntity("treasure_chest");
+
+    // set chest position
+    ECSEngine::LocationComponent chestLocation{};
+    chestLocation.loc = {37248.0f, 560.0f};
+    entities.AddComponent(chestID, chestLocation);
+
+    // set chest sprite
+    ECSEngine::SpriteComponent chestSprite{};
+    chestSprite.textureID = chestFrames[0];
+    chestSprite.bounds = {{0, 0}, 120, 80};
+    chestSprite.worldSpace = true;
+    chestSprite.layer = 128;
+    entities.AddComponent(chestID, chestSprite);
+
+    // remember whether the treasure is opened
+    ECSEngine::TreasureComponent treasure{};
+    entities.AddComponent(chestID, treasure);
+
     // Place player
     ECSEngine::EntityID playerID = entities.CreateEntity("player");
 
@@ -249,8 +419,42 @@ ScenePtr BuildGameScene(EngineV& engine) {
     // set players sprite and bounds
     ECSEngine::SpriteComponent playerSpriteComponent{};
     playerSpriteComponent.textureID = playerSprite;
-    playerSpriteComponent.bounds = {{-24, -48}, 96, 96};
+    playerSpriteComponent.bounds = {{-24, -24}, 96, 96};
     playerSpriteComponent.worldSpace = true;
+    playerSpriteComponent.layer = 128;
+
+    // store frames for each animation
+    std::vector<ECSEngine::SpriteID> idleFrames;
+    std::vector<ECSEngine::SpriteID> runFrames;
+    std::vector<ECSEngine::SpriteID> jumpFrames;
+    std::vector<ECSEngine::SpriteID> fallFrames;
+
+    // load all explorer frames
+    for (int i = 0; i < 20; i++) {
+        auto frameID = sprites.RegisterTexture(gResourcePath + "temple/explorer_animations.png",
+                                               {{static_cast<float>(i * 64), 0.0f}, 64.0f, 64.0f});
+
+        if (i < 8) {
+            idleFrames.push_back(frameID);
+        }
+
+        else if (i < 14) {
+            runFrames.push_back(frameID);
+        }
+
+        else if (i < 18) {
+            jumpFrames.push_back(frameID);
+        }
+
+        else {
+            fallFrames.push_back(frameID);
+        }
+    }
+
+    // start with idle animation
+    playerSpriteComponent.frames = idleFrames;
+    playerSpriteComponent.frameTime = 0.12f;
+
     entities.AddComponent(playerID, playerSpriteComponent);
 
     // store players velocity so movement system can update the player
@@ -282,40 +486,36 @@ ScenePtr BuildGameScene(EngineV& engine) {
     playerRespawn.loc = playerLocation.loc;
     entities.AddComponent(playerID, playerRespawn);
 
-    // Setup score component
-    // store score separately from entities displaying its digits
-    ECSEngine::EntityID scoreID = entities.CreateEntity("score");
-    ECSEngine::ScoreComponent score{};
-    score.score = 0;
+    // display a small key icon on screen
+    ECSEngine::EntityID keyIconID = entities.CreateEntity("key_icon");
 
-    // give ScoreSystem access to the sprite for each number
-    for (int i = 0; i < 10; i++) {
-        score.digitTextureID[i] = digitSprites[i];
-    }
+    ECSEngine::LocationComponent iconLocation{};
+    iconLocation.loc = {20.0f, 72.0f};
+    entities.AddComponent(keyIconID, iconLocation);
 
-    // use three separate entities so each digit can update independently
-    for (int i = 0; i < 3; i++) {
-        ECSEngine::EntityID digitID = entities.CreateEntity("digit");
+    ECSEngine::SpriteComponent iconSprite{};
+    iconSprite.textureID = keySprite;
+    iconSprite.bounds = {{0, 0}, 32, 32};
+    iconSprite.worldSpace = false;
+    iconSprite.layer = 255;
+    entities.AddComponent(keyIconID, iconSprite);
 
-        // offset each digit horizontally to prevent overlapping
-        ECSEngine::LocationComponent digitLocation{};
-        digitLocation.loc = {20.0f + i * 36.0f, 20.0f};
-        entities.AddComponent(digitID, digitLocation);
+    // create the key count digit
+    ECSEngine::EntityID keyCounterID = entities.CreateEntity("key_counter");
 
-        // all digits initially display zero
-        ECSEngine::SpriteComponent digitSprite{};
-        digitSprite.textureID = digitSprites[0];
-        digitSprite.bounds = {{0, 0}, 32, 32};
+    ECSEngine::LocationComponent counterLocation{};
+    counterLocation.loc = {60.0f, 72.0f};
+    entities.AddComponent(keyCounterID, counterLocation);
 
-        // screen space keeps score in place when camera moves
-        digitSprite.worldSpace = false;
-        entities.AddComponent(digitID, digitSprite);
+    ECSEngine::SpriteComponent counterSprite{};
+    counterSprite.textureID = digitSprites[0];
+    counterSprite.bounds = {{0, 0}, 32, 32};
+    counterSprite.worldSpace = false;
+    counterSprite.layer = 255;
+    entities.AddComponent(keyCounterID, counterSprite);
 
-        // ScoreSystem uses these ids to update the correct digit entities
-        score.digitID[i] = digitID;
-    }
-
-    entities.AddComponent(scoreID, score);
+    ECSEngine::KeyProgressComponent progress{};
+    entities.AddComponent(keyCounterID, progress);
 
     // Setup Camera
     // keep camera settings in a separate entity
@@ -324,10 +524,10 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // initialize camera at the players starting position
     camera.position = playerLocation.loc;
-    camera.worldUnitsPerPixel = 1.0f;
+    camera.worldUnitsPerPixel = 1.25f;
 
     // allow player to move within the center region before following
-    camera.softExclusion = {{307.2f, 0.0f}, 409.6f, 768.0f};
+    camera.softExclusion = {{220.0f, 0.0f}, 220.0f, 768.0f};
 
     // keep player within the outer screen boundaries
     camera.hardExclusion = {{102.4f, 0.0f}, 819.2f, 768.0f};
@@ -369,6 +569,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     starSpriteComponent.bounds = {{0, 0}, 32, 32};
     starSpriteComponent.worldSpace = true;
+    starSpriteComponent.shader = "key_glow";
 
     entities.AddComponent(starID, starSpriteComponent);
 
@@ -387,6 +588,100 @@ ScenePtr BuildGameScene(EngineV& engine) {
     ECSEngine::MovementComponent starMovement{};
     entities.AddComponent(starID, starMovement);
 
+    // register the moving spike sprite
+    ECSEngine::SpriteID hazardSprite = sprites.RegisterTexture(
+        gResourcePath + "spritesheet-tiles-default.png", {{1024, 960}, 64, 64});
+
+    // positions and speeds for the moving obstacles
+    struct HazardSpot {
+        float x;
+        float y;
+        bool vertical;
+        float distance;
+        float speed;
+        float wave;
+    };
+
+    HazardSpot hazardSpots[] = {
+        // easy section before the first key
+        {1984.0f, 480.0f, true, 100.0f, 50.0f, 0.0f},
+        {3456.0f, 570.0f, false, 300.0f, 70.0f, 0.0f},
+        {5408.0f, 300.0f, true, 120.0f, 50.0f, 0.0f},
+        {7104.0f, 560.0f, false, 200.0f, 80.0f, 30.0f},
+
+        // medium section in the temple
+        {10240.0f, 420.0f, false, 350.0f, 80.0f, 40.0f},
+        {11176.0f, 320.0f, true, 120.0f, 60.0f, 0.0f},
+        {11496.0f, 300.0f, true, 140.0f, 70.0f, 0.0f},
+        {12672.0f, 570.0f, false, 200.0f, 100.0f, 0.0f},
+        {13120.0f, 560.0f, false, 200.0f, 90.0f, 30.0f},
+        {15296.0f, 404.0f, false, 208.0f, 70.0f, 0.0f},
+        {16192.0f, 404.0f, false, 208.0f, 80.0f, 0.0f},
+        {15144.0f, 250.0f, true, 130.0f, 70.0f, 0.0f},
+        {16040.0f, 250.0f, true, 130.0f, 80.0f, 0.0f},
+        {18112.0f, 120.0f, true, 120.0f, 80.0f, 0.0f},
+
+        // hard section with tunnel wall shaft dash pillars dash gaps and the last climb
+        {22272.0f, 420.0f, false, 350.0f, 110.0f, 40.0f},
+        {23304.0f, 200.0f, true, 200.0f, 50.0f, 0.0f},
+        {24864.0f, 20.0f, true, 200.0f, 90.0f, 0.0f},
+        {25408.0f, 120.0f, false, 200.0f, 100.0f, 60.0f},
+        {28416.0f, 380.0f, true, 140.0f, 90.0f, 0.0f},
+        {27456.0f, 360.0f, true, 140.0f, 80.0f, 0.0f},
+        {31744.0f, 570.0f, false, 300.0f, 110.0f, 0.0f},
+        {32192.0f, 540.0f, false, 250.0f, 120.0f, 40.0f},
+        {32896.0f, 330.0f, false, 336.0f, 100.0f, 40.0f},
+
+        // calmer treasure room after the third key
+        {34944.0f, 570.0f, false, 250.0f, 90.0f, 0.0f},
+        {35784.0f, 540.0f, false, 250.0f, 90.0f, 40.0f}};
+
+    // create the moving obstacles
+    for (const auto& spot : hazardSpots) {
+        ECSEngine::EntityID id = entities.CreateEntity("moving_hazard");
+
+        // set starting position
+        ECSEngine::LocationComponent location{};
+        location.loc = {spot.x, spot.y};
+        entities.AddComponent(id, location);
+
+        // set sprite
+        ECSEngine::SpriteComponent sprite{};
+        sprite.textureID = hazardSprite;
+        sprite.bounds = {{0, 0}, 48, 48};
+        sprite.worldSpace = true;
+        sprite.layer = 128;
+        entities.AddComponent(id, sprite);
+
+        // set movement limits
+        ECSEngine::MovingHazardComponent hazard{};
+        hazard.vertical = spot.vertical;
+        hazard.speed = spot.speed;
+
+        if (spot.vertical) {
+            hazard.minPosition = spot.y;
+            hazard.maxPosition = spot.y + spot.distance;
+        }
+
+        else {
+            hazard.minPosition = spot.x;
+            hazard.maxPosition = spot.x + spot.distance;
+            hazard.waveHeight = spot.wave;
+            hazard.baseY = spot.y;
+        }
+
+        entities.AddComponent(id, hazard);
+
+        // make the obstacle damage the player
+        ECSEngine::CollisionComponent collision{};
+        collision.staticEntity = true;
+        collision.doesDamage = true;
+        collision.collisionBox = {{8, 8}, 32, 32};
+        collision.previousCollisionBox = {{spot.x + 8, spot.y + 8}, 32, 32};
+
+        entities.AddComponent(id, collision);
+    }
+
     // Add all systems
     auto& sm = scene->GetSystemManager();
     sm.AddSystem(std::make_unique<ECSEngine::CollisionLateSystem<COMPONENTS>>());
@@ -394,11 +689,24 @@ ScenePtr BuildGameScene(EngineV& engine) {
     sm.AddSystem(std::make_unique<PauseTriggerSystem>());
     sm.AddSystem(std::make_unique<ECSEngine::GravitySystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::MovingHazardSystem<COMPONENTS>>(keyCounterID));
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::ScoreSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::KeyCollectionSystem<COMPONENTS>>(
+        playerID, keyCounterID, digitSprites));
+
+    // check whether the player opens the treasure
+    sm.AddSystem(std::make_unique<ECSEngine::TreasureSystem<COMPONENTS>>(playerID, keyCounterID,
+                                                                         chestID, chestFrames));
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());
+
+    // update player animation before drawing
+    sm.AddSystem(std::make_unique<ECSEngine::PlayerAnimationSystem<COMPONENTS>>(
+        playerID, idleFrames, runFrames, jumpFrames, fallFrames));
+
+    // draw sprites after other systems
+    sm.AddSystem(std::make_unique<ECSEngine::SpriteSystem<COMPONENTS>>());
 
     return scene;
 }

@@ -5,6 +5,7 @@
 
 #include "MathUtil.h"
 #include "SpriteManager.h"
+#include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
@@ -23,6 +24,12 @@ public:
 
     // drawing layer
     int layer = 128;
+
+    // flip sprite when facing left
+    bool flipX = false;
+
+    // sprite color (white means no tint)
+    sf::Color tint = sf::Color::White;
 
     // shader name, empty means no shader
     std::string shader;
