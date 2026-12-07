@@ -1,4 +1,4 @@
 dictionary 1
 d temple/temple_tree_dark.png 0 0 256 256
-map origin -1312 359 tile 448 448 size 34 1
-.d..dd...d.d..d.d..d.d..d.d..d.d..
+map origin -1312 359 tile 448 448 size 90 1
+.d..dd...d.d..d.d..d.d..d.d..d.d..dd...d.d..d.d..d.d..d.d..d.d...d..dd...d.d..d.d..d.d..d.

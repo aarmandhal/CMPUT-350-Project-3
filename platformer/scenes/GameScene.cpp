@@ -21,6 +21,7 @@
 #include "ParticleSystem.h"
 #include "MovingHazardSystem.h"
 #include "systems/KeyCollectionSystem.h"
+#include "systems/TreasureSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file, int layer) {
@@ -235,20 +236,23 @@ ScenePtr BuildGameScene(EngineV& engine) {
     // middle trees
     LoadMap(*scene, sprites, gResourcePath, "temple_mid_trees.map", 110);
 
-    // hanging vines
-    LoadMap(*scene, sprites, gResourcePath, "temple_vines.map", 112);
-
-    // bushes tucked behind the closer trees
-    LoadMap(*scene, sprites, gResourcePath, "temple_bushes.map", 116);
+    // vines hanging between the closer trees
+    LoadMap(*scene, sprites, gResourcePath, "temple_vines.map", 116);
 
     // closer trees
     LoadMap(*scene, sprites, gResourcePath, "temple_scenery.map", 116);
 
-    // grass in front of the trees
-    LoadMap(*scene, sprites, gResourcePath, "temple_grass.map", 124);
+    // dark shadow inside the pits so they look deep
+    LoadMap(*scene, sprites, gResourcePath, "temple_pits.map", 128);
 
     // platforms and hazards
     LoadMap(*scene, sprites, gResourcePath, "temple_world.map", 128);
+
+    // grass sits right on the ground so it never floats over pits
+    LoadMap(*scene, sprites, gResourcePath, "temple_grass.map", 128);
+
+    // ivy hanging under the temple blocks
+    LoadMap(*scene, sprites, gResourcePath, "temple_ivy.map", 128);
 
     // TODO: test spawner setup once EntityManager iteration is implemented by other group member
     // find the spawner created by the map
@@ -275,11 +279,25 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // positions for torches across the level
     float torchPositions[] = {
-        480.0f,
-        2304.0f,
-        4400.0f,
-        7200.0f,
-        10816.0f
+        448.0f,
+        4608.0f,
+        8832.0f,
+        9280.0f,
+        12864.0f,
+        14528.0f,
+        16768.0f,
+        19072.0f,
+        20544.0f,
+        22912.0f,
+        26240.0f,
+        26944.0f,
+        29568.0f,
+        29824.0f,
+        31296.0f,
+        34048.0f,
+        34752.0f,
+        35840.0f,
+        36992.0f
     };
 
     // create torches
@@ -320,17 +338,31 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // register key sprite
     ECSEngine::SpriteID keySprite = sprites.RegisterTexture(gResourcePath + "spritesheet-tiles-default.png", {{768, 64}, 64, 64});
+    
+    // register the chest frames from closed to open
+    std::vector<ECSEngine::SpriteID> chestFrames;
+
+    for (int i = 0; i < 5; i++) {
+        chestFrames.push_back(sprites.RegisterTexture(gResourcePath + "temple/chest/chest_0" + std::to_string(i) + ".png", {{0, 0}, 48, 32}));
+    }
 
     // key and checkpoint positions
     struct KeySpot {
         float x;
+        float y;
         float checkpointX;
+        float checkpointY;
     };
 
     KeySpot keySpots[] = {
-        {1280.0f, 1408.0f},
-        {6720.0f, 6848.0f},
-        {10880.0f, 10944.0f}
+        // key 1 sits on top of the jungle staircase
+        {8064.0f, 176.0f, 8704.0f, 560.0f},
+
+        // key 2 is at the top of the temple climb
+        {18688.0f, 112.0f, 19200.0f, 560.0f},
+
+        // key 3 is on a high ledge you reach with a wall hop
+        {33632.0f, 48.0f, 33984.0f, 560.0f}
     };
 
     // create the three keys
@@ -339,7 +371,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
         // set key position
         ECSEngine::LocationComponent keyLocation{};
-        keyLocation.loc = {keySpots[i].x, 560.0f};
+        keyLocation.loc = {keySpots[i].x, keySpots[i].y};
         entities.AddComponent(keyID, keyLocation);
 
         // set key sprite and glow
@@ -355,7 +387,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
         // set the checkpoint for this key
         ECSEngine::KeyComponent key{};
         key.number = i + 1;
-        key.checkpoint = {keySpots[i].checkpointX, 560.0f};
+        key.checkpoint = {keySpots[i].checkpointX, keySpots[i].checkpointY};
         entities.AddComponent(keyID, key);
 
         // make the key release sparkles
@@ -374,6 +406,26 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
         entities.AddComponent(keyID, keyEmitter);
     }
+
+    // create treasure chest
+    ECSEngine::EntityID chestID = entities.CreateEntity("treasure_chest");
+
+    // set chest position
+    ECSEngine::LocationComponent chestLocation{};
+    chestLocation.loc = {37248.0f, 560.0f};
+    entities.AddComponent(chestID, chestLocation);
+
+    // set chest sprite
+    ECSEngine::SpriteComponent chestSprite{};
+    chestSprite.textureID = chestFrames[0];
+    chestSprite.bounds = {{0, 0}, 120, 80};
+    chestSprite.worldSpace = true;
+    chestSprite.layer = 128;
+    entities.AddComponent(chestID, chestSprite);
+
+    // remember whether the treasure is opened
+    ECSEngine::TreasureComponent treasure{};
+    entities.AddComponent(chestID, treasure);
 
     // Place player
     ECSEngine::EntityID playerID = entities.CreateEntity("player");
@@ -568,17 +620,42 @@ ScenePtr BuildGameScene(EngineV& engine) {
         bool vertical;
         float distance;
         float speed;
+        float wave;
     };
 
     HazardSpot hazardSpots[] = {
-        // medium section
-        {4800.0f, 490.0f, true, 100.0f, 65.0f},
-        {5800.0f, 500.0f, true, 95.0f, 85.0f},
+        // easy section before the first key
+        {1984.0f, 480.0f, true, 100.0f, 50.0f, 0.0f},
+        {3456.0f, 570.0f, false, 300.0f, 70.0f, 0.0f},
+        {5408.0f, 300.0f, true, 120.0f, 50.0f, 0.0f},
+        {7104.0f, 560.0f, false, 200.0f, 80.0f, 30.0f},
 
-        // hard section
-        {8400.0f, 570.0f, false, 180.0f, 110.0f},
-        {9600.0f, 570.0f, false, 180.0f, 135.0f},
-        {11200.0f, 570.0f, false, 160.0f, 150.0f}
+        // medium section in the temple
+        {10240.0f, 420.0f, false, 350.0f, 80.0f, 40.0f},
+        {11176.0f, 320.0f, true, 120.0f, 60.0f, 0.0f},
+        {11496.0f, 300.0f, true, 140.0f, 70.0f, 0.0f},
+        {12672.0f, 570.0f, false, 200.0f, 100.0f, 0.0f},
+        {13120.0f, 560.0f, false, 200.0f, 90.0f, 30.0f},
+        {15296.0f, 404.0f, false, 208.0f, 70.0f, 0.0f},
+        {16192.0f, 404.0f, false, 208.0f, 80.0f, 0.0f},
+        {15144.0f, 250.0f, true, 130.0f, 70.0f, 0.0f},
+        {16040.0f, 250.0f, true, 130.0f, 80.0f, 0.0f},
+        {18112.0f, 120.0f, true, 120.0f, 80.0f, 0.0f},
+
+        // hard section with tunnel wall shaft dash pillars dash gaps and the last climb
+        {22272.0f, 420.0f, false, 350.0f, 110.0f, 40.0f},
+        {23304.0f, 200.0f, true, 200.0f, 50.0f, 0.0f},
+        {24864.0f, 20.0f, true, 200.0f, 90.0f, 0.0f},
+        {25408.0f, 120.0f, false, 200.0f, 100.0f, 60.0f},
+        {28416.0f, 380.0f, true, 140.0f, 90.0f, 0.0f},
+        {27456.0f, 360.0f, true, 140.0f, 80.0f, 0.0f},
+        {31744.0f, 570.0f, false, 300.0f, 110.0f, 0.0f},
+        {32192.0f, 540.0f, false, 250.0f, 120.0f, 40.0f},
+        {32896.0f, 330.0f, false, 336.0f, 100.0f, 40.0f},
+
+        // calmer treasure room after the third key
+        {34944.0f, 570.0f, false, 250.0f, 90.0f, 0.0f},
+        {35784.0f, 540.0f, false, 250.0f, 90.0f, 40.0f}
     };
 
     // create the moving obstacles
@@ -611,6 +688,8 @@ ScenePtr BuildGameScene(EngineV& engine) {
         else {
             hazard.minPosition = spot.x;
             hazard.maxPosition = spot.x + spot.distance;
+            hazard.waveHeight = spot.wave;
+            hazard.baseY = spot.y;
         }
 
         entities.AddComponent(id, hazard);
@@ -634,9 +713,12 @@ ScenePtr BuildGameScene(EngineV& engine) {
     sm.AddSystem(std::make_unique<ECSEngine::InputSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::GravitySystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::MovementSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::MovingHazardSystem<COMPONENTS>>());
+    sm.AddSystem(std::make_unique<ECSEngine::MovingHazardSystem<COMPONENTS>>(keyCounterID));
     sm.AddSystem(std::make_unique<ECSEngine::CollisionSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::KeyCollectionSystem<COMPONENTS>>(playerID, keyCounterID, digitSprites));
+
+    // check whether the player opens the treasure
+    sm.AddSystem(std::make_unique<ECSEngine::TreasureSystem<COMPONENTS>>(playerID, keyCounterID, chestID, chestFrames));
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());

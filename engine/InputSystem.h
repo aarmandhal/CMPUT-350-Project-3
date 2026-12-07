@@ -10,13 +10,13 @@ namespace ECSEngine {
 // all speeds are in pixels per frame, all times are in frames (the game runs at 60 fps)
 
 // running
-const float kMaxRunVelocity = 15;  // top horizontal running speed
+const float kMaxRunVelocity = 12;  // top horizontal running speed
 const float kGroundRunAcceleration =
     1.5f;  // speed gained per frame on the ground (~10 frames to top speed)
 const float kAirRunAcceleration = 1.0f;  // speed gained per frame in the air (less air control)
 
 // jumping / falling
-const float kJumpVelocity = 25;  // upward speed at the start of a ground jump
+const float kJumpVelocity = 21;  // upward speed at the start of a ground jump
 const float kJumpReleaseDamping =
     0.5f;  // upward speed is multiplied by this each frame Z is not held
 const float kFastFallAcceleration = 0.5f;  // extra downward speed per frame while holding down
@@ -26,15 +26,15 @@ const float kWallSlideMaxFallSpeed = 5;  // fall speed limit while sliding down 
 
 // wall jump
 const float kWallJumpVelocityX = 15;  // sideways speed away from the wall
-const float kWallJumpVelocityY = 22;  // upward speed of a wall jump
+const float kWallJumpVelocityY = 19;  // upward speed of a wall jump
 const int kWallJumpLockFrames = 10;   // frames left/right input is ignored after a wall jump
 const float kWallHopVelocityY = 16;   // upward speed of a same-wall hop
 const int kMaxWallHops = 2;           // hops allowed per wall before touching ground / another wall
 const int kWallGraceFrames = 6;       // frames after leaving a wall where Z still works
 
 // dash
-const float kDashVelocity = 50;  // horizontal speed during a dash
-const int kDashFrames = 6;       // length of a dash (6 * 50 = 300 px)
+const float kDashVelocity = 40;  // horizontal speed during a dash
+const int kDashFrames = 6;       // length of a dash (6 * 40 = 240 px)
 const int kDashInterval = 60;    // frames between dashes (1 second cooldown)
 
 // turns keyboard input into velocities for every entity that has

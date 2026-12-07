@@ -8,6 +8,11 @@ struct MovingHazardComponent {
     float maxPosition = 0.0f;
     float speed = 60.0f;
     int direction = 1;
+
+    // how high the hazard bobs up and down while moving sideways
+    float waveHeight = 0.0f;
+    float baseY = 0.0f;
+    float time = 0.0f;
 };
 
 }
