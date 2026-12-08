@@ -3,6 +3,7 @@ add_executable(${PROJECT_NAME}
     scenes/GameScene.cpp
     scenes/MenuScene.cpp
     scenes/PauseScene.cpp
+    scenes/VictoryScene.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

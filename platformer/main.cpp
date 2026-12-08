@@ -13,7 +13,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Usage: " << argv[0] << " [-path resource_path]\n";
     std::cout << "Using resource path: " << gResourcePath << "\n";
 
-    Engine engine(1024, 768, "Test Engine");
+    Engine engine(1024, 768, "The Lost Relic");
 
     // register sounds for player actions
     auto& sounds = engine.GetSoundManager();

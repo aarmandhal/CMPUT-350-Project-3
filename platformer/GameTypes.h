@@ -38,14 +38,13 @@
     ECSEngine::CameraShake,           \
     ECSEngine::ScoreComponent,        \
     ECSEngine::RespawnComponent,      \
-    ECSEngine::MenuComponent          \
-    ECSEngine::RespawnComponent,      \
     ECSEngine::ParticleComponent,     \
     ECSEngine::EmitterComponent,      \
     ECSEngine::MovingHazardComponent, \
     ECSEngine::KeyComponent,          \
     ECSEngine::KeyProgressComponent,  \
-    ECSEngine::TreasureComponent
+    ECSEngine::TreasureComponent,     \
+    MenuComponent
 // clang-format on
 
 using Engine = ECSEngine::ECSEngine<COMPONENTS>;

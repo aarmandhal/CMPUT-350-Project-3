@@ -24,7 +24,7 @@
 #include "systems/PauseTriggerSystem.h"
 #include "systems/PlayerAnimationSystem.h"
 #include "systems/TreasureSystem.h"
-
+#include "systems/VictoryTriggerSystem.h"
 
 void LoadMap(Scene& scene, ECSEngine::SpriteManager& sprites, const std::string& path,
              const std::string& file, int layer) {
@@ -697,6 +697,7 @@ ScenePtr BuildGameScene(EngineV& engine) {
     // check whether the player opens the treasure
     sm.AddSystem(std::make_unique<ECSEngine::TreasureSystem<COMPONENTS>>(playerID, keyCounterID,
                                                                          chestID, chestFrames));
+    sm.AddSystem(std::make_unique<VictoryTriggerSystem>());
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());

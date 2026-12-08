@@ -56,6 +56,16 @@ public:
                 return ECSEngine::kExit;  // Quit
             }
 
+            if (menu.kind == MenuComponent::Kind::Victory) {
+                // remove the victory screen and the finished game underneath it
+                engine->RequestPopScene(2);
+                if (menu.selected == 0) {  // Play Again: pops happen first, then this push
+                    engine->AddScene(BuildGameScene(*engine));
+                }
+                return ECSEngine::kContinue;  // Menu: only the pop
+            }
+
+            // pause menu
             if (menu.selected == 0) return ECSEngine::kExit;  // Resume
             engine->RequestPopScene(2);                       // Menu: pop pause + game
             return ECSEngine::kContinue;
