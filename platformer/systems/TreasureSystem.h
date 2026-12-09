@@ -14,10 +14,13 @@
 
 namespace ECSEngine {
 
+// opens the chest (once) when the player touches it holding all three keys, and starts its opening
+// animation
 template <typename... Components>
 class TreasureSystem : public System<Components...> {
 public:
-    TreasureSystem(EntityID playerID, EntityID progressID, EntityID chestID, std::vector<SpriteID> openFrames)
+    TreasureSystem(EntityID playerID, EntityID progressID, EntityID chestID,
+                   std::vector<SpriteID> openFrames)
         : mPlayerID(playerID),
           mProgressID(progressID),
           mChestID(chestID),
@@ -31,7 +34,7 @@ public:
     tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
         auto& entities = scene->GetEntityManager();
 
-        auto& treasure =  entities.template GetComponent<TreasureComponent>(mChestID);
+        auto& treasure = entities.template GetComponent<TreasureComponent>(mChestID);
 
         // only open the chest once
         if (treasure.opened) {
@@ -91,4 +94,4 @@ private:
     std::vector<SpriteID> mOpenFrames;
 };
 
-}
+}  // namespace ECSEngine

@@ -19,7 +19,8 @@ public:
     // the frame rate is capped at 60 fps because all movement is per frame
     WindowManager(unsigned int width, unsigned int height, const std::string& title);
 
-    // shares a window that already exists (a scene's own camera); camera starts at (0, 0), 1 unit/px
+    // shares a window that already exists (a scene's own camera); camera starts at (0, 0), 1
+    // unit/px
     explicit WindowManager(std::shared_ptr<sf::RenderWindow> window);
     ~WindowManager() = default;
 

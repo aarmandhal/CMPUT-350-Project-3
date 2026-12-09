@@ -1,14 +1,14 @@
 #pragma once
 
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <SFML/Audio.hpp>
 
-#include <vector>
-#include <string>
-
 namespace ECSEngine {
 
+// owns every sound buffer and playable sound; shared by all scenes for the lifetime of the engine
 class SoundManager {
 public:
     SoundManager() = default;
@@ -31,7 +31,7 @@ public:
 private:
     // store the audio data for each sound
     std::unordered_map<std::string, sf::SoundBuffer> mSoundBuffers;
-    
+
     // map each sound name to its index
     std::unordered_map<std::string, size_t> mSounds;
 

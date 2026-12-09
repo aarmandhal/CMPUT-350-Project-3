@@ -5,7 +5,6 @@
 namespace ECSEngine {
 
 void SoundManager::RegisterSound(const std::string& soundPath, const std::string& soundName) {
-
     // dont register the same sound twice
     if (mSounds.find(soundName) != mSounds.end()) {
         return;
@@ -29,7 +28,6 @@ void SoundManager::RegisterSound(const std::string& soundPath, const std::string
 }
 
 sf::Sound& SoundManager::GetSound(const std::string& soundName) {
-
     // find the index of the requested sound
     size_t index = mSounds.at(soundName);
 

@@ -15,6 +15,8 @@
 
 namespace ECSEngine {
 
+// updates and removes particles, then spawns new ones from every emitter; particles are ordinary
+// entities owned by the scene's EntityManager
 template <typename... Components>
 class ParticleSystem : public System<Components...> {
 public:
@@ -24,7 +26,6 @@ public:
     }
 
     tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
-
         auto& entities = scene->GetEntityManager();
         float dt = engine->GetDeltaTime();
 
@@ -86,8 +87,7 @@ public:
             auto& emitter = entities.template GetComponent<EmitterComponent>(id);
             auto& location = entities.template GetComponent<LocationComponent>(id);
 
-            if (emitter.interval <= 0.0f ||
-                emitter.particleLifetime <= 0.0f) {
+            if (emitter.interval <= 0.0f || emitter.particleLifetime <= 0.0f) {
                 continue;
             }
 
@@ -107,8 +107,7 @@ public:
 
             LocationComponent location{};
             location.loc = {info.position.x + info.emitter.offset.x + drift,
-                info.position.y + info.emitter.offset.y
-            };
+                            info.position.y + info.emitter.offset.y};
             entities.template AddComponent<LocationComponent>(id, location);
 
             ParticleComponent particle{};
@@ -130,4 +129,4 @@ public:
     }
 };
 
-}
+}  // namespace ECSEngine

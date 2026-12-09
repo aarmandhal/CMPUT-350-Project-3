@@ -7,7 +7,8 @@ namespace ECSEngine {
 
 // creates the window, with the camera centered on world (0, 0) at 1 world unit per pixel
 WindowManager::WindowManager(unsigned int width, unsigned int height, const std::string& title)
-    : mWindow(std::make_shared<sf::RenderWindow>(sf::VideoMode({width, height}), title)) {
+    : mWindow(std::make_shared<sf::RenderWindow>(sf::VideoMode({width, height}), title,
+                                                 sf::Style::Titlebar | sf::Style::Close)) {
     InitCamera();
     // all movement is per frame, so cap the frame rate to keep game speed the same on every machine
     mWindow->setFramerateLimit(60);

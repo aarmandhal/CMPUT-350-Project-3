@@ -2,6 +2,8 @@
 
 #include <unordered_map>
 
+#include "CameraFollowerComponent.h"
+#include "CameraShakeComponent.h"
 #include "Entity.h"
 #include "LocationComponent.h"
 #include "MathUtil.h"
@@ -9,8 +11,6 @@
 #include "SystemManager.h"
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
-#include "CameraFollowerComponent.h"
-#include "CameraShakeComponent.h"
 
 namespace ECSEngine {
 

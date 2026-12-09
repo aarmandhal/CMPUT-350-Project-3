@@ -13,6 +13,8 @@
 
 namespace ECSEngine {
 
+// moves every MovingHazardComponent each frame; hazards get faster and redder with each key
+// collected
 template <typename... Components>
 class MovingHazardSystem : public System<Components...> {
 public:
@@ -24,7 +26,6 @@ public:
     }
 
     tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
-
         auto& entities = scene->GetEntityManager();
         float dt = engine->GetDeltaTime();
 
@@ -52,22 +53,22 @@ public:
                 if (location.loc.y >= hazard.maxPosition) {
                     location.loc.y = hazard.maxPosition;
                     hazard.direction = -1;
-                } 
-                
+                }
+
                 else if (location.loc.y <= hazard.minPosition) {
                     location.loc.y = hazard.minPosition;
                     hazard.direction = 1;
                 }
-            } 
-            
+            }
+
             else {
                 location.loc.x += movement;
 
                 if (location.loc.x >= hazard.maxPosition) {
                     location.loc.x = hazard.maxPosition;
                     hazard.direction = -1;
-                } 
-                
+                }
+
                 else if (location.loc.x <= hazard.minPosition) {
                     location.loc.x = hazard.minPosition;
                     hazard.direction = 1;
@@ -76,7 +77,8 @@ public:
                 // some sideways hazards also bob up and down
                 if (hazard.waveHeight > 0.0f) {
                     hazard.time += dt * speedBoost;
-                    location.loc.y = hazard.baseY + std::sin(hazard.time * 3.0f) * hazard.waveHeight;
+                    location.loc.y =
+                        hazard.baseY + std::sin(hazard.time * 3.0f) * hazard.waveHeight;
                 }
             }
 
@@ -94,4 +96,4 @@ private:
     EntityID mProgressID;
 };
 
-}
+}  // namespace ECSEngine

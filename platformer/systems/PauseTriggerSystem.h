@@ -13,11 +13,24 @@ public:
         return name;
     }
 
-    ECSEngine::tSystemReturn Run(EngineV* engine, Scene* /*scene*/) override {
+    ECSEngine::tSystemReturn Run(EngineV* engine, Scene* scene) override {
         using Scan = sf::Keyboard::Scancode;
-        if (engine->WasKeyPressed(Scan::Escape) || engine->WasKeyPressed(Scan::P)) {
-            engine->AddScene(BuildPauseScene(*engine));
+        if (!engine->WasKeyPressed(Scan::Escape) && !engine->WasKeyPressed(Scan::P)) {
+            return ECSEngine::kContinue;
         }
+
+        // no pausing once the chest is open: the victory screen is about to be pushed, and
+        // queuing both in the same frame would stack them in the wrong order
+        auto& entities = scene->GetEntityManager();
+        for (auto& entity : entities) {
+            ECSEngine::EntityID id = entity.GetID();
+            if (entities.HasComponent<ECSEngine::TreasureComponent>(id) &&
+                entities.GetComponent<ECSEngine::TreasureComponent>(id).opened) {
+                return ECSEngine::kContinue;
+            }
+        }
+
+        engine->AddScene(BuildPauseScene(*engine));
         return ECSEngine::kContinue;
     }
 };

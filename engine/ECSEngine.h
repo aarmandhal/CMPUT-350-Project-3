@@ -26,10 +26,9 @@
 
 namespace ECSEngine {
 
-// what systems are given each frame: access to the four resource managers
-// systems use these instead of holding the managers themselves
-// access to the engine's managers; the references are valid for the lifetime of the engine
-// (the managers are members of ECSEngine, so they are never moved or replaced)
+// what systems are given each frame: the engine-wide managers, the scene stack, input and time
+// the manager references are valid for the lifetime of the engine (they are members of
+// ECSEngine and are never moved or replaced); callers never own or delete them
 template <typename... Components>
 class EngineView {
 public:
@@ -40,7 +39,16 @@ public:
     // the root window manager (owns the window); each scene also has its own camera
     virtual WindowManager& GetWindowManager() = 0;
 
-    // scene stack: every push and pop is applied at the START of the next frame
+    // scene stack: every push and pop is applied at the START of the next frame, so a scene is
+    // never destroyed while its own systems are running
+    // MakeScene: creates a scene that is not on the stack; the caller owns the returned
+    //   shared_ptr until it passes it to AddScene (dropping it destroys the scene)
+    // AddScene: the engine shares ownership and keeps the scene alive until it is popped
+    //   or one of its systems returns kExit
+    // RequestPopScene: removes the top `count` scenes next frame; references into those
+    //   scenes (entities, components, shaders, camera) are invalid after that
+    // GetScene: the top scene, or nullptr if the stack is empty; don't store the pointer in a
+    //   system or component, because that would keep a popped scene alive
     virtual std::shared_ptr<SceneView<Components...>> MakeScene() = 0;  // creates, doesn't push
     virtual void AddScene(std::shared_ptr<SceneView<Components...>> scene) = 0;
     virtual void RequestPopScene(std::size_t count = 1) = 0;
@@ -123,15 +131,15 @@ private:
     static constexpr float kMaxDeltaTime = 0.05f;
 
     // For debugging - pause and step the engine
-    bool running, step;
-    int debug;
+    bool mRunning = false;  // true while Run() is looping
+    int mDebug = 0;         // 1 = draw collision boxes
 };
 
 // create the window and start with the game not running and debug drawing off
 template <typename... Components>
 ECSEngine<Components...>::ECSEngine(unsigned int width, unsigned int height,
                                     const std::string& name)
-    : mWindowManager(width, height, name), running(false), step(false), debug(0) {}
+    : mWindowManager(width, height, name) {}
 
 template <typename... Components>
 ECSEngine<Components...>::~ECSEngine() {
@@ -155,10 +163,10 @@ void ECSEngine<Components...>::ApplyPendingSceneChanges() {
 template <typename... Components>
 void ECSEngine<Components...>::Run() {
     auto window = mWindowManager.GetWindow();
-    running = true;
+    mRunning = true;
 
     // one loop = one frame (capped at 60 fps by the WindowManager)
-    while (running && window->isOpen()) {
+    while (mRunning && window->isOpen()) {
         // scene changes requested last frame take effect now
         ApplyPendingSceneChanges();
         if (mScenes.empty()) break;
@@ -251,7 +259,7 @@ bool ECSEngine<Components...>::ProcessEvents() {
         if (code == sf::Keyboard::Scancode::Unknown) continue;
 
         // F1 turns debug drawing on / off (!debug flips 0 to 1 and 1 to 0)
-        if (isDown && code == sf::Keyboard::Scancode::F1) debug = !debug;
+        if (isDown && code == sf::Keyboard::Scancode::F1) mDebug = !mDebug;
 
         // engine-level key state (IsKeyDown / WasKeyPressed)
         auto index = static_cast<std::size_t>(code);
@@ -274,7 +282,7 @@ bool ECSEngine<Components...>::ProcessEvents() {
 template <typename... Components>
 void ECSEngine<Components...>::DebugDraw() {
     // debug drawing is off
-    if (debug <= 0 || mScenes.empty()) return;
+    if (mDebug <= 0 || mScenes.empty()) return;
 
     // boxes come from the top scene and are drawn with its camera
     auto& entities = mScenes.back()->GetEntityManager();

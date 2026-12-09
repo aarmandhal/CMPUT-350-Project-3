@@ -11,16 +11,20 @@
 
 namespace ECSEngine {
 
+// picks the player's idle, run, jump or fall frames from its movement and flips the sprite to face
+// its direction
 template <typename... Components>
 class PlayerAnimationSystem : public System<Components...> {
 public:
-    PlayerAnimationSystem(EntityID playerID, const std::vector<SpriteID>& idle, const std::vector<SpriteID>& run,
-        const std::vector<SpriteID>& jump,
-        const std::vector<SpriteID>& fall) : mPlayerID(playerID), mIdle(idle),
+    PlayerAnimationSystem(EntityID playerID, const std::vector<SpriteID>& idle,
+                          const std::vector<SpriteID>& run, const std::vector<SpriteID>& jump,
+                          const std::vector<SpriteID>& fall)
+        : mPlayerID(playerID),
+          mIdle(idle),
 
-        mRun(run),
-        mJump(jump),
-        mFall(fall) {}
+          mRun(run),
+          mJump(jump),
+          mFall(fall) {}
 
     const std::string& GetName() const override {
         static std::string name("PlayerAnimationSystem");
@@ -28,7 +32,6 @@ public:
     }
 
     tSystemReturn Run(EngineView<Components...>*, SceneView<Components...>* scene) override {
-
         auto& entities = scene->GetEntityManager();
 
         if (!entities.template HasComponent<SpriteComponent>(mPlayerID) ||
@@ -59,13 +62,13 @@ public:
         if (!collision.onGround) {
             if (movement.velocity.y < 0.0f) {
                 state = 2;
-            } 
-            
+            }
+
             else {
                 state = 3;
             }
-        } 
-        
+        }
+
         else if (movement.velocity.x > 0.5f || movement.velocity.x < -0.5f) {
             state = 1;
         }
@@ -111,4 +114,4 @@ private:
     int mState = -1;
 };
 
-}
+}  // namespace ECSEngine

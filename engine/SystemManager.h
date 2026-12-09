@@ -7,7 +7,8 @@
 
 namespace ECSEngine {
 
-// what a system returns each frame: kContinue keeps the game running, kExit stops it
+// what a system returns each frame: kContinue keeps its scene running; kExit ends the scene
+// (the engine removes it after the frame, and the game ends when no scenes are left)
 enum tSystemReturn { kContinue, kExit };
 
 template <typename... Components>
@@ -23,7 +24,8 @@ class System {
 public:
     virtual ~System() = default;
 
-    // called once per frame; return kExit to stop the game loop
+    // called once per frame while the scene is not paused
+    // return kExit to end this scene; its remaining systems are skipped for this frame
     virtual tSystemReturn Run(EngineView<Components...>* engine,
                               SceneView<Components...>* scene) = 0;
 

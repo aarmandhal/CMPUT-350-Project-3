@@ -1,4 +1,5 @@
 #include "SpriteManager.h"
+
 #include <stdexcept>
 
 namespace ECSEngine {
@@ -14,11 +15,9 @@ SpriteManager::SpriteManager() {
 
 SpriteID SpriteManager::RegisterTexture(const std::string& texturePath, const Rect& sourceRect) {
     // make a unique key for each sprite
-    std::string key = texturePath + ":" +
-        std::to_string(sourceRect.topLeft.x) + "," +
-        std::to_string(sourceRect.topLeft.y) + "," +
-        std::to_string(sourceRect.width) + "," +
-        std::to_string(sourceRect.height);
+    std::string key = texturePath + ":" + std::to_string(sourceRect.topLeft.x) + "," +
+                      std::to_string(sourceRect.topLeft.y) + "," +
+                      std::to_string(sourceRect.width) + "," + std::to_string(sourceRect.height);
 
     // return the existing id if this sprite was already registered
     if (mSpriteMap.find(key) != mSpriteMap.end()) {
@@ -63,30 +62,22 @@ SpriteID SpriteManager::RegisterTexture(const std::string& texturePath, const Re
     sf::IntRect source({x, y}, {width, height});
 
     if (!mAtlasImage.copy(
-            image,
-            {static_cast<unsigned int>(mColMinX),
-             static_cast<unsigned int>(mRowMinY)},
+            image, {static_cast<unsigned int>(mColMinX), static_cast<unsigned int>(mRowMinY)},
             source)) {
         throw std::runtime_error("Failed to copy sprite");
     }
 
     // copy only the new sprite into the texture
     sf::Image spriteImage;
-    spriteImage.resize(
-        {static_cast<unsigned int>(width),
-         static_cast<unsigned int>(height)},
-        sf::Color::Transparent
-    );
+    spriteImage.resize({static_cast<unsigned int>(width), static_cast<unsigned int>(height)},
+                       sf::Color::Transparent);
 
     if (!spriteImage.copy(image, {0u, 0u}, source)) {
         throw std::runtime_error("Failed to copy sprite");
     }
 
-    mTexture.update(
-        spriteImage,
-        {static_cast<unsigned int>(mColMinX),
-         static_cast<unsigned int>(mRowMinY)}
-    );
+    mTexture.update(spriteImage,
+                    {static_cast<unsigned int>(mColMinX), static_cast<unsigned int>(mRowMinY)});
 
     // create a sprite using its new atlas coordinates
     sf::IntRect atlasRect({mColMinX, mRowMinY}, {width, height});
@@ -105,8 +96,6 @@ SpriteID SpriteManager::RegisterTexture(const std::string& texturePath, const Re
     return id;
 }
 
-sf::Sprite& SpriteManager::GetSprite(SpriteID id) {
-    return mSprites.at(id);
-}
+sf::Sprite& SpriteManager::GetSprite(SpriteID id) { return mSprites.at(id); }
 
 }  // namespace ECSEngine

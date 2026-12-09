@@ -2,6 +2,7 @@
 
 namespace ECSEngine {
 
+// a hazard that moves back and forth between minPosition and maxPosition along one axis
 struct MovingHazardComponent {
     bool vertical = true;
     float minPosition = 0.0f;
@@ -15,4 +16,4 @@ struct MovingHazardComponent {
     float time = 0.0f;
 };
 
-}
+}  // namespace ECSEngine

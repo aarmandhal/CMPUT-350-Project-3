@@ -14,6 +14,8 @@
 
 namespace ECSEngine {
 
+// removes keys the player touches, updates the key counter and moves the respawn point to that
+// key's checkpoint
 template <typename... Components>
 class KeyCollectionSystem : public System<Components...> {
 public:
@@ -64,8 +66,7 @@ public:
 
             // check whether the player touches this key
             bool touching = px < kx + sprite.bounds.width && px + pw > kx &&
-                py < ky + sprite.bounds.height &&
-                py + ph > ky;
+                            py < ky + sprite.bounds.height && py + ph > ky;
 
             if (!touching) {
                 continue;
@@ -106,4 +107,4 @@ private:
     SpriteID mDigits[4];
 };
 
-}
+}  // namespace ECSEngine

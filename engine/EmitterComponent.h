@@ -1,12 +1,12 @@
 #pragma once
 
-#include <SFML/Graphics/Color.hpp>
-
 #include "MathUtil.h"
 #include "SpriteManager.h"
+#include <SFML/Graphics/Color.hpp>
 
 namespace ECSEngine {
 
+// makes its entity spawn one particle every interval seconds; needs a LocationComponent
 struct EmitterComponent {
     SpriteID spriteID = 0;
 
@@ -23,4 +23,4 @@ struct EmitterComponent {
     sf::Color tint = sf::Color::White;
 };
 
-}
+}  // namespace ECSEngine

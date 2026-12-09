@@ -1,8 +1,8 @@
 #pragma once
 
+#include "GravityComponent.h"
 #include "MathUtil.h"
 #include "MovementComponent.h"
-#include "GravityComponent.h"
 #include "RespawnComponent.h"
 
 namespace ECSEngine {

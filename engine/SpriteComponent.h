@@ -1,16 +1,15 @@
 #pragma once
 
 #include <bitset>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "MathUtil.h"
 #include "SpriteManager.h"
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
-
-#include <string>
-#include <vector>
 
 namespace ECSEngine {
 

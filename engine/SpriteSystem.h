@@ -4,10 +4,6 @@
 #include <string>
 #include <vector>
 
-#include <SFML/Graphics/RenderStates.hpp>
-#include <SFML/Graphics/Shader.hpp>
-#include <SFML/Graphics/VertexArray.hpp>
-
 #include "EntityManager.h"
 #include "LocationComponent.h"
 #include "MathUtil.h"
@@ -15,9 +11,15 @@
 #include "SpriteManager.h"
 #include "SystemManager.h"
 #include "WindowManager.h"
+#include <SFML/Graphics/RenderStates.hpp>
+#include <SFML/Graphics/Shader.hpp>
+#include <SFML/Graphics/VertexArray.hpp>
 
 namespace ECSEngine {
 
+// draws every entity with a SpriteComponent and a LocationComponent: advances animations, sorts by
+// layer (lowest first), applies parallax to world-space sprites and draws batches from the atlas
+// with a vertex array; never calls display()
 template <typename... Components>
 class SpriteSystem : public System<Components...> {
 public:
@@ -27,12 +29,9 @@ public:
     }
 
     // still render sprites when game is paused
-    bool RunsWhenPaused() const override {
-        return true;
-    }
+    bool RunsWhenPaused() const override { return true; }
 
     tSystemReturn Run(EngineView<Components...>* engine, SceneView<Components...>* scene) override {
-
         auto& entities = scene->GetEntityManager();
         auto& sprites = engine->GetSpriteManager();
         auto& windowManager = scene->GetWindowManager();
@@ -67,10 +66,8 @@ public:
 
             // handle frames for animated sprites
             if (!component.frames.empty()) {
-
                 // keep current frame if game is paused
                 if (!scene->IsPaused() && component.frameTime > 0.0f) {
-
                     component.elapsed += engine->GetDeltaTime();
 
                     if (component.elapsed >= component.frameTime) {
@@ -78,8 +75,8 @@ public:
 
                         if (component.frame + 1 < component.frames.size()) {
                             component.frame++;
-                        } 
-                        
+                        }
+
                         else if (component.loop) {
                             component.frame = 0;
                         }
@@ -109,19 +106,14 @@ public:
                 bounds,
                 component.layer,
                 component.shader,
-                component.tint, 
+                component.tint,
                 component.flipX,
             });
         }
 
         // sort sprites so back ones render first
-        std::stable_sort(
-            items.begin(),
-            items.end(),
-            [](const DrawItem& a, const DrawItem& b) {
-                return a.layer < b.layer;
-            }
-        );
+        std::stable_sort(items.begin(), items.end(),
+                         [](const DrawItem& a, const DrawItem& b) { return a.layer < b.layer; });
 
         // store triangles for current group of sprites
         sf::VertexArray vertices(sf::PrimitiveType::Triangles);
@@ -131,7 +123,6 @@ public:
 
         // send group of sprites to window
         auto drawBatch = [&]() {
-
             if (vertices.getVertexCount() == 0) {
                 return;
             }
@@ -140,19 +131,12 @@ public:
             states.texture = &sprites.GetTexture();
 
             if (!batchShader.empty()) {
-
                 sf::Shader* shader = scene->GetShaderManager().GetShader(batchShader);
 
                 if (shader != nullptr) {
-                    shader->setUniform(
-                        "texture",
-                        sf::Shader::CurrentTexture
-                    );
+                    shader->setUniform("texture", sf::Shader::CurrentTexture);
 
-                    shader->setUniform(
-                        "time",
-                        engine->GetTime()
-                    );
+                    shader->setUniform("time", engine->GetTime());
 
                     states.shader = shader;
                 }
@@ -163,12 +147,9 @@ public:
 
         // add sprite triangles to vertex array
         for (const auto& item : items) {
-
             // finish current group before switching layers or shaders
             if (vertices.getVertexCount() > 0 &&
-                (item.layer != batchLayer ||
-                 item.shader != batchShader)) {
-
+                (item.layer != batchLayer || item.shader != batchShader)) {
                 drawBatch();
                 vertices.clear();
             }
