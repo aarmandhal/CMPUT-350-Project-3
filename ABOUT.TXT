@@ -1,0 +1,124 @@
+CMPUT 350 - Project 3: The Lost Relic
+=====================================
+
+Team Members
+------------
+Aarman Dhal  (aarmandhal)
+Bader        (Bader)
+
+Building and Running
+--------------------
+  cmake -S . -B build
+  cmake --build build
+  ./build/platformer/platformer -path ./assets/
+
+The Game
+--------
+You explore a jungle temple to find a lost relic. The level has three
+sections, each ending in a key. Every key is also a checkpoint: after you
+collect it, spikes and moving hazards send you back to that key instead of
+the start. Hazards speed up and turn redder with each key. The treasure chest
+at the end only opens once you hold all three keys; opening it wins the game.
+There are no lives and no game-over screen.
+
+Controls
+--------
+  Menus
+    Up / Down or W / S    move the selection
+    Enter or Space        choose
+    Escape                (pause menu) resume
+  In game
+    Left / Right          run
+    Z                     jump (hold for higher, release early for a short hop)
+    Z on a wall           hop up the same wall (up to 2 hops)
+    Away arrow + Z        wall jump off the wall you are sliding on
+    Down                  fall faster
+    C                     dash in the facing direction (once per second)
+    Escape or P           pause
+    F1                    show / hide collision boxes (debug)
+
+Design Notes
+------------
+Scene stack
+  - ECSEngine holds a stack of scenes. Each scene owns its own EntityManager,
+    SystemManager, ShaderManager and WindowManager (its camera). SpriteManager
+    and SoundManager belong to the engine and are shared by every scene.
+  - Scenes: main menu, gameplay, pause, victory. Only the menu exists at
+    startup; the gameplay scene is built and pushed when Play is chosen.
+  - AddScene and RequestPopScene only queue the change. The engine applies
+    pops, then pushes, at the start of the next frame, so a scene is never
+    destroyed while its own systems are running.
+  - Each frame the engine runs every visible scene from the bottom up and
+    calls display() once.
+  - Pause and victory are overlay scenes pushed on top of the game. The game
+    is paused underneath: only systems that run while paused (SpriteSystem)
+    still run, so it stays on screen but frozen.
+  - Victory is pushed 90 frames after the chest opens, so the opening
+    animation plays first. Play Again pops the victory and game scenes and
+    pushes a new game in the same frame.
+  - Input: the engine records keys held and keys pressed this frame. Only the
+    top scene's systems read them, so one key press is never handled by two
+    scenes.
+
+Changes from the suggested interfaces
+  - PopScene is RequestPopScene(count). Pops are queued like pushes and applied
+    at the start of the next frame, so a system can never destroy the scene it
+    is running in. The count lets one call remove an overlay and the game
+    under it (pause -> Menu, victory -> Play Again).
+  - A scene also ends when one of its systems returns kExit: DoOneFrame returns
+    kSceneDone and the engine removes that scene after the frame is displayed.
+    kExit therefore ends a scene, not the whole game; the game ends when the
+    stack is empty.
+  - The engine constructor takes only the window size and title. Initial scenes
+    are added with AddScene before Run(), the same way as every later scene.
+  - The engine runs every visible scene from the bottom up, not only the top
+    one, so overlays can be drawn over the game. Two flags on SceneView control
+    this: DrawsWhenCovered (still drawn under another scene) and
+    PausesWhenCovered (frozen while covered).
+  - SceneView has SetPaused / IsPaused, set by the engine each frame, and
+    System has RunsWhenPaused(). SystemManager::Run takes the paused flag and
+    skips systems that do not run while paused; only SpriteSystem does, which
+    keeps a paused game on screen.
+  - SceneView also exposes GetShaderManager, because shaders belong to a scene.
+  - EngineView adds IsKeyDown, WasKeyPressed, GetDeltaTime and GetTime, so
+    menus can read input and systems can read time without the engine knowing
+    about them.
+  - ShaderManager::RegisterShader returns bool. A shader that fails to load
+    prints an error and the sprites using it are drawn without a shader.
+  - SpriteComponent also stores a tint and a horizontal flip, used by particles,
+    hazards and the player.
+  - Each scene has its own WindowManager (camera centre and zoom) over the one
+    shared window, so every scene has its own coordinate system.
+
+Rendering
+  - SpriteManager copies every sprite into one 2048x2048 atlas texture.
+    Registering the same file and rectangle twice returns the same id.
+  - SpriteSystem sorts sprites by layer and draws them as triangles in an
+    sf::VertexArray, one draw call per layer/shader batch.
+  - Parallax: each sprite has a layer (128 = gameplay). Lower layers move and
+    scale less with the camera. The level uses layers 96, 104, 110 and 116
+    for sky, far trees, mid trees and near trees.
+  - Animation: the player has idle, run, jump and fall frame lists;
+    PlayerAnimationSystem picks one from the player's movement.
+  - Shaders: key_glow pulses gold on the keys and the opened chest so the
+    goals stand out; torch_flicker flickers the torches.
+  - Particles: an EmitterComponent spawns short-lived particle entities.
+    Torches emit embers and keys emit sparkles.
+
+Who Did What
+------------
+Aarman Dhal
+  - Scene stack in ECSEngine (queued push/pop, layered drawing, input state)
+  - Scene.h, SystemManager, ShaderManager, WindowManager (shared window,
+    parallax conversions)
+  - Menu, pause and victory scenes; MenuSystem, PauseTriggerSystem,
+    VictoryTriggerSystem; GameFlowComponents; main.cpp
+  - menu / pause / victory art
+
+Bader
+  - Sprite pipeline: SpriteManager atlas, SpriteComponent, SpriteSystem
+    (batching, shaders, tint, flip)
+  - Particle system, moving hazards, player animation
+  - The temple level (GameScene.cpp and the temple_*.map files)
+  - Keys, checkpoints and the treasure chest (KeyCollectionSystem,
+    TreasureSystem)

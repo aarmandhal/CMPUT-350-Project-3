@@ -1,1 +1,1 @@
-# CMPUT 350 HW 3
+# CMPUT 350 Project 3: The Lost Relic

@@ -25,6 +25,7 @@ set(ECS_ENGINE_FILES
     ECSEngine.h
     Entity.h
     MathUtil.h
+    Scene.h
     Keyboard.h
 )
 
@@ -37,6 +38,11 @@ set(ECS_COMPONENT_FILES
     ScoreComponent.h
     SpawnComponent.h
     SpriteComponent.h
+    MovementComponent.h
+    GravityComponent.h
+    RespawnComponent.h
+    CameraFollowerComponent.h
+    CameraShakeComponent.h
 )
 
 set(ECS_SYSTEM_FILES
@@ -57,6 +63,7 @@ set(ECS_MANAGER_FILES
     SpriteManager.h SpriteManager.cpp
     SystemManager.h
     WindowManager.h WindowManager.cpp
+    ShaderManager.h ShaderManager.cpp
 )
 
 add_library(ECS STATIC

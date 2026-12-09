@@ -1,10 +1,13 @@
 #pragma once
 
 #include <bitset>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "MathUtil.h"
 #include "SpriteManager.h"
+#include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
@@ -16,8 +19,28 @@ class SpriteComponent {
 public:
     SpriteID textureID;
     Rect bounds;
-    bool worldSpace;  // If false, this sprite is drawn in screen space instead of world space
-private:
+    bool worldSpace;
+
+    // drawing layer
+    int layer = 128;
+
+    // flip sprite when facing left
+    bool flipX = false;
+
+    // sprite color (white means no tint)
+    sf::Color tint = sf::Color::White;
+
+    // shader name, empty means no shader
+    std::string shader;
+
+    // animation frames
+    std::vector<SpriteID> frames;
+
+    // animation timing
+    float frameTime = 0.1f;
+    float elapsed = 0.0f;
+    size_t frame = 0;
+    bool loop = true;
 };
 
 }  // namespace ECSEngine
