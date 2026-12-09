@@ -17,7 +17,6 @@
 #include "MovementSystem.h"
 #include "MovingHazardSystem.h"
 #include "ParticleSystem.h"
-#include "SpawnSystem.h"
 #include "SpriteManager.h"
 #include "SpriteSystem.h"
 #include "systems/KeyCollectionSystem.h"
@@ -251,26 +250,6 @@ ScenePtr BuildGameScene(EngineV& engine) {
 
     // ivy hanging under the temple blocks
     LoadMap(*scene, sprites, gResourcePath, "temple_ivy.map", 128);
-
-    // TODO: test spawner setup once EntityManager iteration is implemented by other group member
-    // find the spawner created by the map
-    for (const auto& entity : entities) {
-        ECSEngine::EntityID id = entity.GetID();
-
-        // only process entities with a spawn component
-        if (!entities.HasComponent<ECSEngine::SpawnComponent>(id)) {
-            continue;
-        }
-
-        // spawner settings
-        auto& spawn = entities.GetComponent<ECSEngine::SpawnComponent>(id);
-
-        // set star sprite and spawn timer
-        spawn.spawnTextureID = starSprite;
-        spawn.timeToNextSpawn = 120;
-        spawn.timeBetweenSpawns = 120;
-        spawn.totalSpawns = 10;
-    }
 
     // register torch sprite
     ECSEngine::SpriteID torchSprite = sprites.RegisterTexture(
@@ -552,42 +531,6 @@ ScenePtr BuildGameScene(EngineV& engine) {
     scene->GetWindowManager().SetWorldScale(camera.worldUnitsPerPixel);
     scene->GetWindowManager().SetWorldCenter(camera.position);
 
-    // Place test star
-    // separate star so wall jumping can be tested
-    ECSEngine::EntityID starID = entities.CreateEntity("star");
-
-    ECSEngine::LocationComponent starLocation{};
-
-    // place the test star outside the first wall
-    starLocation.loc = {576.0f, 256.0f};
-
-    entities.AddComponent(starID, starLocation);
-
-    // the star graphic registered earlier
-    ECSEngine::SpriteComponent starSpriteComponent{};
-    starSpriteComponent.textureID = starSprite;
-
-    starSpriteComponent.bounds = {{0, 0}, 32, 32};
-    starSpriteComponent.worldSpace = true;
-    starSpriteComponent.shader = "key_glow";
-
-    entities.AddComponent(starID, starSpriteComponent);
-
-    // allow the player to collide with the test star
-    ECSEngine::CollisionComponent starCollision{};
-    starCollision.staticEntity = false;
-    starCollision.doesDamage = false;
-
-    // keep collision bounds consistent with the sprite
-    starCollision.collisionBox = {{0, 0}, 32, 32};
-    starCollision.previousCollisionBox = {starLocation.loc, 32, 32};
-
-    entities.AddComponent(starID, starCollision);
-
-    // allow the movement system to update the star
-    ECSEngine::MovementComponent starMovement{};
-    entities.AddComponent(starID, starMovement);
-
     // register the moving spike sprite
     ECSEngine::SpriteID hazardSprite = sprites.RegisterTexture(
         gResourcePath + "spritesheet-tiles-default.png", {{1024, 960}, 64, 64});
@@ -699,7 +642,6 @@ ScenePtr BuildGameScene(EngineV& engine) {
                                                                          chestID, chestFrames));
     sm.AddSystem(std::make_unique<VictoryTriggerSystem>());
     sm.AddSystem(std::make_unique<ECSEngine::CameraSystem<COMPONENTS>>());
-    sm.AddSystem(std::make_unique<ECSEngine::SpawnSystem<COMPONENTS>>());
     sm.AddSystem(std::make_unique<ECSEngine::ParticleSystem<COMPONENTS>>());
 
     // update player animation before drawing
